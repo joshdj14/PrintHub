@@ -40,6 +40,24 @@ Goal: phones, tablets and computers see the system as a normal printer, and as a
 - Printing from those devices is spooled, printed and the file deleted, consistent with the no-stored-files rule.
 - Windows discovery and Windows scanning are the least certain parts and need testing on real machines.
 
+## What is read live and what is not
+
+Everything the UI shows should be read from the printer or the system. If the printer does not report a value, the row is hidden, never guessed.
+
+| Shown in the UI | Source | Notes |
+|---|---|---|
+| Printer name, supplies type, colour, two-sided, paper sizes | IPP printer attributes | Reliable |
+| Status (ready, sleeping) | IPP `printer-state` and reasons | Sleep state can be patchy over USB |
+| Firmware version | IPP firmware attribute | Only if the printer reports it, otherwise hidden |
+| Ink or toner levels and colours | IPP `marker-*` attributes | Estimates on tank printers |
+| Glass, feeder, two-sided scan, resolutions | eSCL `ScannerCapabilities` | Needs eSCL |
+| Feeder loaded or empty | eSCL `ScannerStatus` | Loaded or empty only, never a sheet count |
+| Print queue | CUPS | |
+| Network name, storage used and free, USB drive | The system | |
+| Maintenance actions (clean, align, test page) | Printer-specific commands | May not exist over USB. Hidden when unsupported |
+
+Not readable from outside, so not shown: whether the printer's Wi-Fi is off, whether its automatic updates are off, and whether HP cloud services are enabled. Setup includes a reminder to keep them off instead.
+
 ## Hardware and OS
 
 - Raspberry Pi 3B+ is enough for print, scan and email at 150 to 300 dpi.

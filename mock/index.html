@@ -224,7 +224,6 @@ function vHome(){
      <dl class="kv">
       <dt>Document feeder</dt><dd>${S.mock.adf?'Loaded · will be used automatically':'Empty · using glass'}</dd>
       <dt>Two-sided scan</dt><dd>${S.mock.duplex?'Supported by printer':'Manual flip prompt'}</dd>
-      <dt>Printer network</dt><dd>Off (USB only)</dd>
       <dt>Recent scans</dt><dd>${S.recent.length} kept · PIN-locked · 48 h</dd>
       <dt>Shown to devices as</dt><dd>${esc(S.sname)}</dd>
      </dl></div>
@@ -257,7 +256,7 @@ function scanOptions(){
 function vScan(){
   const s=S.scan; let stage='';
   if(s.phase==='idle') stage=`<div class="empty">${svg('scan')}<b style="color:var(--ink);font-size:19px">Ready to scan</b>
-     <span>${effSource()==='adf'?'6 sheets detected in the feeder':'Place the page on the glass'}</span></div>
+     <span>${effSource()==='adf'?'Paper detected in the feeder':'Place the page on the glass'}</span></div>
      <button class="btn primary block" data-act="startscan" ${s.source==='adf'&&!S.mock.adf?'disabled':''}>${svg('scan')}${s.toEmail?'Scan and email':'Start scan'}</button>`;
   if(s.phase==='scanning'||s.phase==='flip') stage=`<div class="empty"><b style="color:var(--ink);font-size:19px">${s.phase==='flip'?'Waiting for you':'Scanning…'}</b>
      <span class="mono">${s.count} page${s.count===1?'':'s'}${s.pass===2?' · second side':''}</span>
@@ -278,7 +277,7 @@ function vCopy(){
    <div class="field"><span class="lbl">Sides</span>${seg('copy.sides',[['1','1 to 1'],['2','1 to 2-sided']])}</div>
    <div class="field"><span class="lbl">Colour</span>${seg('copy.color',[['color','Colour'],['gray','Grey']])}</div>
    <div class="field" style="margin-bottom:0"><span class="lbl">Size</span>${seg('copy.scale',[['100','100%'],['fit','Fit to page'],['75','75%']])}</div></div>
-   <div class="card stage"><div class="empty">${svg('copy')}<b style="color:var(--ink);font-size:19px">${S.copy.copies} ${S.copy.copies===1?'copy':'copies'} from the ${S.mock.adf?'feeder':'glass'}</b><span>${S.mock.adf?'6 sheets detected':'Place the page on the glass'}</span></div>
+   <div class="card stage"><div class="empty">${svg('copy')}<b style="color:var(--ink);font-size:19px">${S.copy.copies} ${S.copy.copies===1?'copy':'copies'} from the ${S.mock.adf?'feeder':'glass'}</b><span>${S.mock.adf?'Paper detected in the feeder':'Place the page on the glass'}</span></div>
    <button class="btn primary block" data-act="docopy">${svg('copy')}Start copy</button></div></div>`;
 }
 function vPrint(){
@@ -306,9 +305,9 @@ function vInk(){
    ${['c','m','y','k'].map(k=>`<div class="tank"><div class="tube"><i style="height:${L[k]}%;background:var(--${k})"></i></div><b class="mono">${L[k]}%</b><span class="sub">${nm[k]}</span></div>`).join('')}</div>
    ${LOWS().length?`<div class="hint warn" style="margin-top:16px">${LOWS().join(', ')} is low. Refill soon.</div>`:''}</div>
    <div class="card"><h2>Maintenance</h2><div style="display:flex;flex-direction:column;gap:12px">
-    <button class="btn block" data-act="maint" data-val="Cleaning print heads…">Clean print heads</button>
+    ${S.mock.alt?'<div class="hint">This printer does not offer maintenance actions over USB.</div>':`<button class="btn block" data-act="maint" data-val="Cleaning print heads…">Clean print heads</button>
     <button class="btn block" data-act="maint" data-val="Printing alignment page…">Align print heads</button>
-    <button class="btn block" data-act="maint" data-val="Printing test page…">Print test page</button>
+    <button class="btn block" data-act="maint" data-val="Printing test page…">Print test page</button>`}
     <div class="note">Smart Tank levels are estimates reported by the printer, so refill by looking at the tanks too.</div></div></div></div>`;
 }
 function vSetup(){
@@ -316,8 +315,8 @@ function vSetup(){
    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
    <div class="card"><h2>Printer connection</h2><dl class="kv">
      <dt>Link</dt><dd>USB</dd><dt>Printer</dt><dd>${esc(pname())}</dd><dt>PrintOS network</dt><dd>${esc(S.net.ssid)}</dd>
-     <dt>Printer Wi-Fi</dt><dd>Off</dd><dt>HP cloud services</dd><dd>Off</dd><dt>Firmware</dd><dd>Auto-update off</dd></dl></div>
-   <div class="card"><h2>Maintenance mode</h2><div class="note" style="font-size:14px;line-height:1.5">To update firmware, turn the printer's Wi-Fi on from its own touchscreen, install the update, then turn it off again. This page cannot do it remotely because PrintOS only sees the printer over USB.</div></div>
+     </dl></div>
+   <div class="card"><h2>Maintenance mode</h2><div class="note" style="font-size:14px;line-height:1.5">To update firmware, turn the printer's Wi-Fi on from its own touchscreen, install the update, then turn it off again. Keep the printer's Wi-Fi and automatic updates switched off the rest of the time. PrintOS cannot check these for you. This page cannot do it remotely because PrintOS only sees the printer over USB.</div></div>
    <div class="card"><h2>Favourite email recipients</h2><ul class="list">${S.favs.map((f,i)=>`<li style="align-items:center"><span><b>${esc(f.name)}</b><div class="sub">${esc(f.email)}</div></span><button class="preset" data-act="favdel" data-i="${i}">Remove</button></li>`).join('')}</ul>
     <div class="field" style="margin-top:12px"><label for="favName">Name</label><input id="favName" type="text" placeholder="Anna"></div>
     <div class="field"><label for="favEmail">Email</label><input id="favEmail" type="email" placeholder="anna@home.lan"></div>
@@ -386,10 +385,10 @@ function modal(){
     <button class="btn primary block" data-act="sendmail">${svg('mail')}Send</button>
     <button class="btn block" data-act="closemodal">Cancel</button></div></div>`;
   if(m==='printer'){
-    const alt=S.mock.alt, row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
+    const alt=S.mock.alt, row=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'';
     const dup=S.mock.duplex?'Both sides in one pass':'One side at a time (you flip the pages)';
     return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h3>${esc(pname())}</h3>
-     <div><div class="lbl" style="margin-bottom:8px">CONNECTION</div><dl class="kv">${row('Connected via','USB')}${row('Status',S.mock.asleep?'Sleeping':'Ready')}${row('Firmware',alt?'Up to date':'Auto-update off')}${row('Printer network','Off (USB only)')}</dl></div>
+     <div><div class="lbl" style="margin-bottom:8px">CONNECTION</div><dl class="kv">${row('Connected via','USB')}${row('Status',S.mock.asleep?'Sleeping':'Ready')}${row('Firmware',alt?'2.14':'')}</dl></div>
      <div><div class="lbl" style="margin-bottom:8px">PRINTING</div><dl class="kv">${row('Colour',alt?'No (black only)':'Yes')}${row('Two-sided','Automatic')}${row('Paper',alt?'A4, Letter':'A4, Letter, 4×6 photo')}${row('Supplies',alt?'Toner':'Refillable ink tanks')}</dl></div>
      <div><div class="lbl" style="margin-bottom:8px">SCANNING</div><dl class="kv">${row('Glass','Yes')}${row('Document feeder','Yes')}${row('Two-sided scan',dup)}${row('Colour',alt?'Yes':'Yes')}${row('Resolution','Up to 600 dpi')}</dl></div>
      <div class="note">Read from the printer. PrintOS only shows the options a printer says it supports.</div>
