@@ -1,4 +1,4 @@
-<title>PrintHub</title>
+<title>PrintOS</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -159,9 +159,9 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 
 const S={
  view:'home',
- mock:{adf:true,duplex:true,lowInk:false,asleep:false},
+ mock:{adf:true,duplex:true,lowInk:false,asleep:false,alt:false},
  scan:{source:'auto',sides:'2',res:'300',color:'color',fmt:'pdf',preset:'doc',phase:'idle',pages:[],count:0,sheets:0,pass:1,pct:0,toEmail:false},
- print:{copies:1,sides:'long',color:'color',paper:'a4',quality:'normal',file:'Invoice-1042.pdf',queue:[]},
+ print:{copies:1,sides:'long',color:'color',paper:'a4',quality:'normal',file:null,queue:[{name:'Invoice-1042.pdf',state:'Done · file deleted'}]},
  copy:{copies:1,sides:'1',color:'color',scale:'100'},
  ink:{c:78,m:64,y:81,k:92},
  activity:[
@@ -173,6 +173,8 @@ const S={
   {id:'a2',name:'Scan 17:40',pages:1,fmt:'JPG',size:'0.6 MB',when:'Yesterday 17:40',hrs:31},
   {id:'a3',name:'Scan 12:05',pages:12,fmt:'PDF',size:'4.8 MB',when:'Yesterday 12:05',hrs:25},
   {id:'a4',name:'Scan 08:30',pages:2,fmt:'PDF',size:'0.9 MB',when:'2 days ago 08:30',hrs:3}],
+ net:{ssid:'Office-WiFi'},sname:'PrintOS Office',mailTo:'',
+ favs:[{name:'Anna',email:'anna@home.lan'},{name:'Accounts',email:'accounts@firm.example'},{name:'Me',email:'me@example.com'}],
  modal:null,toast:null
 };
 const NAMES={home:'Home',scan:'Scan',copy:'Copy',print:'Print',recent:'Recent',ink:'Ink',setup:'Setup'};
@@ -185,6 +187,13 @@ const duplexMode=()=>S.scan.sides!=='2'?'none':(effSource()==='adf'&&S.mock.dupl
 const inkLevels=()=>S.mock.lowInk?{...S.ink,m:7}:S.ink;
 const LOWS=()=>Object.entries(inkLevels()).filter(([,v])=>v<=10).map(([k])=>({c:'Cyan',m:'Magenta',y:'Yellow',k:'Black'}[k]));
 
+const pname=()=>S.mock.alt?'Brother MFC-L2750DW':'HP Smart Tank 7600 series';
+const mailList=()=>S.mailTo.split(',').map(s=>s.trim()).filter(Boolean);
+const canSaveFav=()=>{const l=mailList();return l.length===1&&/^\S+@\S+\.\S+$/.test(l[0])&&!S.favs.some(f=>f.email===l[0])};
+function qList(){
+  const q=S.print.queue;
+  return `<ul class="list">${q.length?q.map((j,i)=>`<li style="align-items:center"><span style="min-width:0;overflow-wrap:anywhere">${esc(j.name)}</span><span style="display:flex;gap:10px;align-items:center"><span class="t">${j.state}</span>${/^(Waiting|Printing)/.test(j.state)?`<button class="preset" data-act="jobcancel" data-i="${i}">Cancel</button>`:''}</span></li>`).join(''):'<li><span class="sub">No print jobs.</span></li>'}</ul>`;
+}
 const seg=(path,opts,dis={})=>`<div class="seg" role="group">${opts.map(([v,l])=>{
   const cur=path.split('.').reduce((o,k)=>o[k],S);
   return `<button data-set="${path}" data-val="${v}" aria-pressed="${cur===v}" ${dis[v]?'disabled':''}>${l}</button>`}).join('')}</div>`;
@@ -197,14 +206,14 @@ function statusPill(){
 }
 function head(title,sub){
   return `<header class="top"><div><h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div>
-  <div class="chips">${statusPill()}<span class="pill mono">USB · ipp-usb</span></div></header>`;
+  <div class="chips">${statusPill()}<span class="pill">USB</span></div></header>`;
 }
 
 /* ---------- views ---------- */
 function vHome(){
   const L=inkLevels();
   const bars=['c','m','y','k'].map(k=>`<b style="height:${Math.max(L[k],4)*0.44}px;background:var(--${k})"></b>`).join('');
-  return head('HP Smart Tank 7600','Connected over USB. No cloud, no sign-in.')+`
+  return head(esc(pname()),`PrintOS connected to: ${esc(S.net.ssid)}`)+`
   <div class="grid home">
    <div class="tiles">
     <button class="tile primary wide" data-go="scan">${svg('scan')}<div><b>Scan</b><span>Feeder or glass, then send it to email or your phone</span></div></button>
@@ -217,7 +226,9 @@ function vHome(){
       <dt>Two-sided scan</dt><dd>${S.mock.duplex?'Supported by printer':'Manual flip prompt'}</dd>
       <dt>Printer network</dt><dd>Off (USB only)</dd>
       <dt>Recent scans</dt><dd>${S.recent.length} kept · PIN-locked · 48 h</dd>
+      <dt>Shown to devices as</dt><dd>${esc(S.sname)}</dd>
      </dl></div>
+    <div class="card"><h2>Print queue</h2>${qList()}</div>
     <button class="card" data-go="ink" style="text-align:left;display:flex;gap:18px;align-items:flex-end;justify-content:space-between">
      <div><h2>Ink</h2><div class="sub">${LOWS().length?LOWS().join(', ')+' low':'All tanks above 50%'}</div></div><div class="mini">${bars}</div></button>
     <div class="card"><h2>Recent</h2><ul class="list">${S.activity.slice(0,4).map(a=>`<li><span>${esc(a[0])}</span><span class="t">${a[1]}</span></li>`).join('')}</ul></div>
@@ -238,7 +249,7 @@ function scanOptions(){
    <div class="field"><span class="lbl">Source</span>${seg('scan.source',[['auto','Auto'],['adf','Feeder'],['flat','Glass']])}${hint}</div>
    <div class="field"><span class="lbl">Sides</span>${seg('scan.sides',[['1','1-sided'],['2','2-sided']])}${dh}</div>
    <div class="field"><span class="lbl">Resolution</span>${seg('scan.res',[['150','150'],['300','300'],['600','600 dpi']])}
-     ${s.res==='600'?'<div class="hint warn">600 dpi works, but a Pi 3B+ will take a while to process it.</div>':''}</div>
+     ${s.res==='600'?'<div class="hint warn">600 dpi works, but processing will be slow.</div>':''}</div>
    <div class="field"><span class="lbl">Colour</span>${seg('scan.color',[['color','Colour'],['gray','Grey'],['bw','B&amp;W']])}</div>
    <div class="field" style="margin-bottom:0"><span class="lbl">Save as</span>${seg('scan.fmt',[['pdf','PDF'],['jpg','JPG']])}</div>
   </div>`;
@@ -254,7 +265,7 @@ function vScan(){
      <button class="btn block" data-act="cancelscan">Cancel</button>`;
   if(s.phase==='done') stage=`<div class="lbl">${s.pages.length} page${s.pages.length===1?'':'s'} · ${s.res} dpi · ${s.fmt.toUpperCase()}</div>
      <div class="pages">${s.pages.map((p,i)=>`<div class="pg ${s.preset==='photo'?'photo':''}"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><em>${i+1}${p.side?(p.side==='back'?'b':'a'):''}</em></div>`).join('')}</div>
-     <div class="hint">Saved to Recent on the Pi and locked with your PIN. The tablet never keeps a copy: it only shows a preview. Deleted automatically after 48 hours, or sooner if you tap Delete now.</div>
+     <div class="hint">Saved to Recent on this system and locked with your PIN. The tablet never keeps a copy: it only shows a preview. Deleted automatically after 48 hours, or sooner if you tap Delete now.</div>
      <div class="actions"><button class="btn primary" data-act="emailscan">${svg('mail')}Email</button>
       <button class="btn" data-act="phonelink">Get on phone (QR)</button>
       <button class="btn" data-act="addpage">Add pages</button>
@@ -272,15 +283,14 @@ function vCopy(){
 }
 function vPrint(){
   const p=S.print, files=['Invoice-1042.pdf','Boarding-pass.pdf','Photo-IMG_2210.jpg','Lease-agreement.pdf'];
-  const q=p.queue.length?`<div class="card"><h2>Queue</h2><ul class="list">${p.queue.map(j=>`<li><span>${esc(j.name)}</span><span class="t">${j.state}</span></li>`).join('')}</ul></div>`:'';
-  return head('Print','Files come from your phone or this tablet and are deleted once printed')+`<div class="grid two">
+  const q=`<div class="card"><h2>Print queue</h2>${qList()}</div>`;
+  return head('Print','Uploaded files are deleted as soon as they have printed')+`<div class="grid two">
    <div class="card"><h2>How printing works</h2>
      <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:16px">
-      <li>Choose the options on this screen.</li>
-      <li>Tap <b>Print</b>. A QR code appears.</li>
-      <li>Scan it with your phone and pick a PDF or photo.</li>
-      <li>It prints, then the file is deleted from the Pi.</li></ol>
-     <p class="note" style="margin:16px 0 0">The Pi keeps no files to print from. The QR link works for one upload and expires after 5 minutes. Pick a file on this tablet instead from the QR screen.</p>
+      <li>Easiest: on any phone, tablet or computer, open the normal print dialog and choose <b>${esc(S.sname)}</b>.</li>
+      <li>Or set the options here and tap <b>Print</b> to get a QR code for a one-time upload.</li>
+      <li>Either way, the file is deleted once it has printed.</li></ol>
+     <p class="note" style="margin:16px 0 0">PrintOS keeps no files to print from. QR links work for one upload and expire after 5 minutes. You can also pick a file on this tablet from the QR screen.</p>
      <input id="up" type="file" accept="application/pdf,image/*" hidden></div>
    <div style="display:flex;flex-direction:column;gap:16px;min-width:0"><div class="card">
     <div class="field"><span class="lbl">Copies</span>${stepper('print')}</div>
@@ -305,16 +315,30 @@ function vSetup(){
   return head('Setup','Connection, email and maintenance')+`<div class="grid two">
    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
    <div class="card"><h2>Printer connection</h2><dl class="kv">
-     <dt>Link</dt><dd>USB 2.0 via ipp-usb</dd><dt>Model</dt><dd>HP Smart Tank 7600 series</dd>
+     <dt>Link</dt><dd>USB</dd><dt>Printer</dt><dd>${esc(pname())}</dd><dt>PrintOS network</dt><dd>${esc(S.net.ssid)}</dd>
      <dt>Printer Wi-Fi</dt><dd>Off</dd><dt>HP cloud services</dd><dd>Off</dd><dt>Firmware</dd><dd>Auto-update off</dd></dl></div>
-   <div class="card"><h2>Maintenance mode</h2><div class="note" style="font-size:14px;line-height:1.5">To update firmware, turn the printer's Wi-Fi on from its own touchscreen, install the update, then turn it off again. This page cannot do it remotely because the Pi only sees the printer over USB.</div></div></div>
-   <div class="card"><h2>Scan to email</h2>
+   <div class="card"><h2>Maintenance mode</h2><div class="note" style="font-size:14px;line-height:1.5">To update firmware, turn the printer's Wi-Fi on from its own touchscreen, install the update, then turn it off again. This page cannot do it remotely because PrintOS only sees the printer over USB.</div></div>
+   <div class="card"><h2>Favourite email recipients</h2><ul class="list">${S.favs.map((f,i)=>`<li style="align-items:center"><span><b>${esc(f.name)}</b><div class="sub">${esc(f.email)}</div></span><button class="preset" data-act="favdel" data-i="${i}">Remove</button></li>`).join('')}</ul>
+    <div class="field" style="margin-top:12px"><label for="favName">Name</label><input id="favName" type="text" placeholder="Anna"></div>
+    <div class="field"><label for="favEmail">Email</label><input id="favEmail" type="email" placeholder="anna@home.lan"></div>
+    <button class="btn" data-act="favadd">Add favourite</button></div>
+   <div class="card"><h2>Other devices</h2>
+    <div class="field"><label for="sname">Name shown on other devices</label><input id="sname" type="text" value="${esc(S.sname)}"></div>
+    <ul class="list">
+     <li><span>AirPrint and Bonjour<div class="sub">iPhone, iPad, Mac</div></span><span class="t">On</span></li>
+     <li><span>Mopria and IPP Everywhere<div class="sub">Android, Windows, Linux</div></span><span class="t">On</span></li>
+     <li><span>Windows network discovery (WSD)<div class="sub">Windows</div></span><span class="t">On</span></li>
+     <li><span>Scanner sharing (AirScan)<div class="sub">Scan from Mac, iPhone, Android</div></span><span class="t">On</span></li></ul></div></div>
+   <div class="card"><h2>Email and storage</h2>
     <div class="field"><label for="smtp">SMTP server</label><input id="smtp" type="text" value="smtp.gmail.com:587"></div>
     <div class="field"><label for="from">Send from</label><input id="from" type="email" value="scans@example.com"></div>
     <div class="field"><label for="pw">App password</label><input id="pw" type="password" value="••••••••••••"></div>
     <div class="field"><label for="hold">Keep recent scans for</label><select id="hold"><option>24 hours</option><option selected>48 hours</option><option>72 hours</option></select></div>
     <div class="field"><label for="cap">Storage limit</label><select id="cap"><option>1 GB</option><option selected>2 GB</option><option>4 GB</option></select>
      <div class="note">Scans are removed after the time above, or sooner (oldest first) if the limit is reached. Files you upload to print are deleted right after printing.</div></div>
+    <div class="field"><label for="loc">Storage location</label><select id="loc"><option selected>Internal storage</option><option>USB drive · SanDisk 128 GB (112 GB free)</option></select></div>
+    <div class="field"><label for="path">Folder for recent scans and temporary files</label><input id="path" type="text" value="/var/lib/printos/recent">
+     <div class="note">Choose a USB drive to avoid wearing out the internal memory card. Scans already stored move to the new location.</div></div>
     <div class="field"><label for="pin">Recent scans PIN</label><input id="pin" type="password" value="1234"></div>
     <button class="btn primary" data-act="saveset">Save settings</button></div></div>`;
 }
@@ -346,7 +370,7 @@ function mockbar(){
   const m=S.mock, b=(k,l)=>`<button data-mock="${k}" aria-pressed="${m[k]}">${l}</button>`;
   return `<details class="mockbar" ${S.mockOpen?'open':''}><summary>Prototype controls</summary>
    <div class="note">Flip these to see how the app reacts. They stand in for what the real printer would report.</div>
-   <div class="chips">${b('adf','Paper in feeder')}${b('duplex','Printer scans 2-sided')}${b('lowInk','Magenta low')}${b('asleep','Printer asleep')}</div></details>`;
+   <div class="chips">${b('adf','Paper in feeder')}${b('duplex','Printer scans 2-sided')}${b('lowInk','Magenta low')}${b('asleep','Printer asleep')}${b('alt','Different printer')}</div></details>`;
 }
 function modal(){
   const m=S.modal; if(!m) return '';
@@ -355,24 +379,24 @@ function modal(){
     <button class="btn primary block" data-act="flipgo">Scan the other side</button>
     <button class="btn block" data-act="cancelscan">Cancel</button></div></div>`;
   if(m==='email') return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h3>Email this scan</h3>
-    <div class="field" style="margin:0"><label class="lbl" for="to">To</label><input id="to" type="email" value="anna@home.lan"></div>
-    <div class="presets">${['anna@home.lan','accounts@firm.example','me@example.com'].map(e=>`<button class="preset" data-act="recent" data-val="${e}">${e}</button>`).join('')}</div>
-    <div class="field" style="margin:0"><label class="lbl" for="subj">Subject</label><input id="subj" type="text" value="Scan from PrintHub"></div>
+    <div class="field" style="margin:0"><label class="lbl" for="to">To</label><input id="to" type="text" inputmode="email" value="${esc(S.mailTo)}" placeholder="Pick a favourite or type an address"></div>
+    <div class="presets">${S.favs.map(f=>`<button class="preset" data-act="favtoggle" data-val="${esc(f.email)}" aria-pressed="${mailList().includes(f.email)}">${esc(f.name)}</button>`).join('')}${canSaveFav()?`<button class="preset" data-act="favsave">☆ Save as favourite</button>`:''}</div>
+    <div class="field" style="margin:0"><label class="lbl" for="subj">Subject</label><input id="subj" type="text" value="Scan from PrintOS"></div>
     <div class="note mono">scan-${'2026-11-09'}.${S.share.fmt} · ${S.share.pages} pages</div>
     <button class="btn primary block" data-act="sendmail">${svg('mail')}Send</button>
     <button class="btn block" data-act="closemodal">Cancel</button></div></div>`;
   if(m==='printqr') return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h3>Print from your phone</h3>
     <p style="margin:0;color:var(--muted)">Scan this code with your phone camera, then choose a file to print.</p>
-    <div class="qrbox">${qrSvg('http://printhub.local/p/7K3Q')}</div>
-    <div class="url">printhub.local/p/7K3Q</div>
+    <div class="qrbox">${qrSvg('http://printos.local/p/7K3Q')}</div>
+    <div class="url">printos.local/p/7K3Q</div>
     <div class="note" style="text-align:center">One upload · expires in 5:00 · ${S.print.copies} ${S.print.copies===1?'copy':'copies'}, ${S.print.sides==='one'?'1-sided':'2-sided'}, ${S.print.paper.toUpperCase()}</div>
     <button class="btn block" data-act="pickup">Choose a file on this tablet instead</button>
     <button class="btn block" data-act="simphone">Mock only: pretend the phone uploaded a file</button>
     <button class="btn block" data-act="closemodal">Cancel</button></div></div>`;
   if(m==='phone') return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h3>Get this scan on your phone</h3>
     <p style="margin:0;color:var(--muted)">Scan the code to download ${S.share.pages} pages as ${S.share.fmt.toUpperCase()}.</p>
-    <div class="qrbox">${qrSvg('http://printhub.local/s/M4X9')}</div>
-    <div class="url">printhub.local/s/M4X9</div>
+    <div class="qrbox">${qrSvg('http://printos.local/s/M4X9')}</div>
+    <div class="url">printos.local/s/M4X9</div>
     <div class="note" style="text-align:center">Works once · expires in 5:00 · the scan stays in Recent for 48 hours</div>
     <button class="btn block" data-act="closemodal">Done</button></div></div>`;
   return '';
@@ -380,7 +404,7 @@ function modal(){
 
 function render(){
   const app=document.getElementById('app'); const y=window.scrollY;
-  app.innerHTML=`<nav aria-label="Main"><div class="brand">PRINTHUB</div>${Object.keys(NAMES).map(k=>`<button class="nb" data-go="${k}" ${S.view===k?'aria-current="page"':''}>${svg(k)}${NAMES[k]}</button>`).join('')}</nav>
+  app.innerHTML=`<nav aria-label="Main"><div class="brand">PRINTOS</div>${Object.keys(NAMES).map(k=>`<button class="nb" data-go="${k}" ${S.view===k?'aria-current="page"':''}>${svg(k)}${NAMES[k]}</button>`).join('')}</nav>
    <main>${VIEWS[S.view]()}${mockbar()}</main>${modal()}${S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:''}`;
   window.scrollTo(0,y);
 }
@@ -392,7 +416,7 @@ function qrSvg(t){
 }
 function startJob(name){
   const j={name,state:'Printing…'};S.print.queue.unshift(j);S.modal=null;render();
-  setTimeout(()=>{j.state='Done · file deleted';log(`Printed ${name}`);render()},2600);
+  setTimeout(()=>{if(j.state==='Printing…'){j.state='Done · file deleted';log(`Printed ${name}`)}render()},2600);
 }
 
 /* ---------- scan simulation ---------- */
@@ -424,7 +448,7 @@ function finishScan(){
   const i=sc.rid?S.recent.findIndex(r=>r.id===sc.rid):-1;
   if(i>-1) S.recent[i]=rec; else S.recent.unshift(rec);
   sc.rid=rec.id;
-  if(sc.toEmail){sc.toEmail=false;S.share={pages:n,fmt:sc.fmt};S.modal='email'}
+  if(sc.toEmail){sc.toEmail=false;S.share={pages:n,fmt:sc.fmt};S.mailTo='';S.modal='email'}
 }
 
 /* ---------- events ---------- */
@@ -443,7 +467,7 @@ document.addEventListener('click',e=>{
    case 'cancelscan':clearInterval(timer);sc.phase='idle';sc.toEmail=false;S.modal=null;render();break;
    case 'resetscan':sc.phase='idle';sc.pages=[];render();break;
    case 'addpage':sc.keep=sc.pages;sc.phase='scanning';sc.pass=1;sc.count=0;sc.pct=0;render();runPass();break;
-   case 'discard':S.recent=S.recent.filter(r=>r.id!==sc.rid);sc.rid=null;sc.phase='idle';sc.pages=[];toast('Scan deleted from the Pi');break;
+   case 'discard':S.recent=S.recent.filter(r=>r.id!==sc.rid);sc.rid=null;sc.phase='idle';sc.pages=[];toast('Scan deleted');break;
    case 'phonelink':S.share={pages:sc.pages.length,fmt:sc.fmt};S.modal='phone';render();break;
    case 'pin':if(S.pinEntry.length<4){S.pinEntry+=v;S.pinErr=false;
      if(S.pinEntry.length===4){if(S.pinEntry===S.PIN)S.unlocked=true;else S.pinErr=true;S.pinEntry=''}}render();break;
@@ -451,11 +475,16 @@ document.addEventListener('click',e=>{
    case 'pinclear':S.pinEntry='';S.pinErr=false;render();break;
    case 'lock':S.unlocked=false;S.pinEntry='';render();break;
    case 'rphone':{const r=S.recent.find(x=>x.id===a.dataset.id);S.share={pages:r.pages,fmt:r.fmt.toLowerCase()};S.modal='phone';render();break}
-   case 'rmail':{const r=S.recent.find(x=>x.id===a.dataset.id);S.share={pages:r.pages,fmt:r.fmt.toLowerCase()};S.modal='email';render();break}
-   case 'rdel':S.recent=S.recent.filter(x=>x.id!==a.dataset.id);toast('Deleted from the Pi');break;
-   case 'emailscan':S.share={pages:sc.pages.length,fmt:sc.fmt};S.modal='email';render();break;
-   case 'recent':document.getElementById('to').value=v;break;
-   case 'sendmail':{const to=document.getElementById('to').value;S.modal=null;log(`Emailed scan to ${to}`);toast(`Sent to ${to} (mock)`);break}
+   case 'rmail':{const r=S.recent.find(x=>x.id===a.dataset.id);S.share={pages:r.pages,fmt:r.fmt.toLowerCase()};S.mailTo='';S.modal='email';render();break}
+   case 'rdel':S.recent=S.recent.filter(x=>x.id!==a.dataset.id);toast('Scan deleted');break;
+   case 'emailscan':S.share={pages:sc.pages.length,fmt:sc.fmt};S.mailTo='';S.modal='email';render();break;
+   case 'favtoggle':{const l=mailList(),i=l.indexOf(v);if(i>-1)l.splice(i,1);else l.push(v);S.mailTo=l.join(', ');render();break}
+   case 'favsave':{const e=mailList()[0],n=e.split('@')[0];S.favs.push({name:n.charAt(0).toUpperCase()+n.slice(1),email:e});toast('Saved to favourites');break}
+   case 'favadd':{const n=document.getElementById('favName').value.trim(),e=document.getElementById('favEmail').value.trim();
+     if(!n||!/^\S+@\S+\.\S+$/.test(e)){toast('Enter a name and a valid email');break}S.favs.push({name:n,email:e});toast('Favourite added');break}
+   case 'favdel':S.favs.splice(Number(a.dataset.i),1);render();break;
+   case 'jobcancel':{const j=S.print.queue[Number(a.dataset.i)];if(j)j.state='Cancelled';render();break}
+   case 'sendmail':{if(!mailList().length){toast('Add an address first');break}const to=mailList().join(', ');S.modal=null;log(`Emailed scan to ${to}`);toast(`Sent to ${to} (mock)`);break}
    case 'closemodal':S.modal=null;render();break;
    case 'scanmail':S.view='scan';sc.toEmail=true;sc.phase='idle';render();break;
    case 'doprint':S.modal='printqr';render();break;
@@ -466,6 +495,7 @@ document.addEventListener('click',e=>{
    case 'saveset':toast('Settings saved (mock)');break;
   }
 });
+document.addEventListener('input',e=>{if(e.target.id==='to')S.mailTo=e.target.value});
 document.addEventListener('change',e=>{
   if(e.target.id==='up'&&e.target.files[0]) startJob(e.target.files[0].name);
 });
