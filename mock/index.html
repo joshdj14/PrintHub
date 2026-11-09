@@ -206,7 +206,7 @@ function statusPill(){
 }
 function head(title,sub){
   return `<header class="top"><div><h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div>
-  <div class="chips">${statusPill()}<span class="pill">USB</span></div></header>`;
+  <div class="chips">${statusPill()}<button class="pill" data-act="printerinfo" style="cursor:pointer;min-height:44px" aria-haspopup="dialog">Printer connected via: USB ›</button></div></header>`;
 }
 
 /* ---------- views ---------- */
@@ -385,6 +385,16 @@ function modal(){
     <div class="note mono">scan-${'2026-11-09'}.${S.share.fmt} · ${S.share.pages} pages</div>
     <button class="btn primary block" data-act="sendmail">${svg('mail')}Send</button>
     <button class="btn block" data-act="closemodal">Cancel</button></div></div>`;
+  if(m==='printer'){
+    const alt=S.mock.alt, row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
+    const dup=S.mock.duplex?'Both sides in one pass':'One side at a time (you flip the pages)';
+    return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h3>${esc(pname())}</h3>
+     <div><div class="lbl" style="margin-bottom:8px">CONNECTION</div><dl class="kv">${row('Connected via','USB')}${row('Status',S.mock.asleep?'Sleeping':'Ready')}${row('Firmware',alt?'Up to date':'Auto-update off')}${row('Printer network','Off (USB only)')}</dl></div>
+     <div><div class="lbl" style="margin-bottom:8px">PRINTING</div><dl class="kv">${row('Colour',alt?'No (black only)':'Yes')}${row('Two-sided','Automatic')}${row('Paper',alt?'A4, Letter':'A4, Letter, 4×6 photo')}${row('Supplies',alt?'Toner':'Refillable ink tanks')}</dl></div>
+     <div><div class="lbl" style="margin-bottom:8px">SCANNING</div><dl class="kv">${row('Glass','Yes')}${row('Document feeder','Yes')}${row('Two-sided scan',dup)}${row('Colour',alt?'Yes':'Yes')}${row('Resolution','Up to 600 dpi')}</dl></div>
+     <div class="note">Read from the printer. PrintOS only shows the options a printer says it supports.</div>
+     <button class="btn primary block" data-act="closemodal">Close</button></div></div>`;
+  }
   if(m==='printqr') return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h3>Print from your phone</h3>
     <p style="margin:0;color:var(--muted)">Scan this code with your phone camera, then choose a file to print.</p>
     <div class="qrbox">${qrSvg('http://printos.local/p/7K3Q')}</div>
@@ -486,6 +496,7 @@ document.addEventListener('click',e=>{
    case 'jobcancel':{const j=S.print.queue[Number(a.dataset.i)];if(j)j.state='Cancelled';render();break}
    case 'sendmail':{if(!mailList().length){toast('Add an address first');break}const to=mailList().join(', ');S.modal=null;log(`Emailed scan to ${to}`);toast(`Sent to ${to} (mock)`);break}
    case 'closemodal':S.modal=null;render();break;
+   case 'printerinfo':S.modal='printer';render();break;
    case 'scanmail':S.view='scan';sc.toEmail=true;sc.phase='idle';render();break;
    case 'doprint':S.modal='printqr';render();break;
    case 'pickup':document.getElementById('up').click();break;
