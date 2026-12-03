@@ -53,6 +53,11 @@ h1{margin:0;font-size:26px;line-height:1.15;text-wrap:balance}
 .tile.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .tile.primary svg,.tile.primary span{color:var(--accent-fg)}
 .tile.wide{grid-column:1/-1;min-height:130px}
+.morebtn{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:64px;padding:12px 18px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r)}
+.morebtn>span{display:flex;flex-direction:column;min-width:0}
+.morebtn svg{width:28px;height:28px;flex:none;color:var(--accent);transition:transform .2s}
+.morebtn[aria-expanded="true"] svg{transform:rotate(90deg)}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
 .tile:active,.btn:active{transform:scale(.985)}
 .two{grid-template-columns:minmax(0,380px) minmax(0,1fr);align-items:start}
 .field{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
@@ -152,7 +157,8 @@ const IC={
  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
  save:'<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
  redo:'<path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/>',
- recent:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+ recent:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ chev:'<path d="M9 6l6 6-6 6"/>'
 };
 const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -213,13 +219,19 @@ function head(title,sub){
 function vHome(){
   const L=inkLevels();
   const bars=['c','m','y','k'].map(k=>`<b style="height:${Math.max(L[k],4)*0.44}px;background:var(--${k})"></b>`).join('');
+  const open=!!S.homeMore;
   return head(esc(pname()),`PrintOS connected to: ${esc(S.net.ssid)}`)+`
   <div class="grid home">
    <div class="tiles">
     <button class="tile primary wide" data-go="scan">${svg('scan')}<div><b>Scan</b><span>Feeder or glass, then send it to email or your phone</span></div></button>
     <button class="tile" data-go="copy">${svg('copy')}<div><b>Copy</b><span>Scan and print in one tap</span></div></button>
-    <button class="tile" data-go="print">${svg('print')}<div><b>Print</b><span>Pick a file, choose options</span></div></button>   </div>
-   <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+    <button class="tile" data-go="print">${svg('print')}<div><b>Print</b><span>Pick a file, choose options</span></div></button>
+   </div>
+   <div class="card"><h2>Print queue</h2>${qList()}</div>
+  </div>
+  <button class="morebtn" data-act="togglemore" aria-expanded="${open}" aria-controls="more">
+   <span><b>Status, ink and recent</b><span class="sub">${LOWS().length?LOWS().join(', ')+' low · ':''}${S.mock.serverDown?'Storage server unreachable · ':''}${S.recent.length} recent scans</span></span>${svg('chev')}</button>
+  <div class="more" id="more" ${open?'':'hidden'}>
     <div class="card"><h2>Status</h2>
      <dl class="kv">
       <dt>Document feeder</dt><dd>${S.mock.adf?'Loaded · will be used automatically':'Empty · using glass'}</dd>
@@ -228,11 +240,9 @@ function vHome(){
       <dt>Storage server</dt><dd>${S.mock.serverDown?'Unreachable · holding new scans':'Connected'}</dd>
       <dt>Shown to devices as</dt><dd>${esc(S.sname)}</dd>
      </dl></div>
-    <div class="card"><h2>Print queue</h2>${qList()}</div>
     <button class="card" data-go="ink" style="text-align:left;display:flex;gap:18px;align-items:flex-end;justify-content:space-between">
      <div><h2>Ink</h2><div class="sub">${LOWS().length?LOWS().join(', ')+' low':'All tanks above 50%'}</div></div><div class="mini">${bars}</div></button>
     <div class="card"><h2>Recent</h2><ul class="list">${S.activity.slice(0,4).map(a=>`<li><span>${esc(a[0])}</span><span class="t">${a[1]}</span></li>`).join('')}</ul></div>
-   </div>
   </div>`;
 }
 
@@ -502,6 +512,7 @@ document.addEventListener('click',e=>{
    case 'jobcancel':{const j=S.print.queue[Number(a.dataset.i)];if(j)j.state='Cancelled';render();break}
    case 'sendmail':{if(!mailList().length){toast('Add an address first');break}const to=mailList().join(', ');S.modal=null;log(`Emailed scan to ${to}`);toast(`Sent to ${to} (mock)`);break}
    case 'closemodal':S.modal=null;render();break;
+   case 'togglemore':S.homeMore=!S.homeMore;render();break;
    case 'printerinfo':S.modal='printer';render();break;
    case 'scanmail':S.view='scan';sc.toEmail=true;sc.phase='idle';render();break;
    case 'doprint':S.modal='printqr';render();break;
