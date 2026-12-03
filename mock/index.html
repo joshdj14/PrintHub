@@ -159,7 +159,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 
 const S={
  view:'home',
- mock:{adf:true,duplex:true,lowInk:false,asleep:false,alt:false},
+ mock:{adf:true,duplex:true,lowInk:false,asleep:false,alt:false,serverDown:false},
  scan:{source:'auto',sides:'2',res:'300',color:'color',fmt:'pdf',preset:'doc',phase:'idle',pages:[],count:0,sheets:0,pass:1,pct:0,toEmail:false},
  print:{copies:1,sides:'long',color:'color',paper:'a4',quality:'normal',file:null,queue:[{name:'Invoice-1042.pdf',state:'Done · file deleted'}]},
  copy:{copies:1,sides:'1',color:'color',scale:'100'},
@@ -225,6 +225,7 @@ function vHome(){
       <dt>Document feeder</dt><dd>${S.mock.adf?'Loaded · will be used automatically':'Empty · using glass'}</dd>
       <dt>Two-sided scan</dt><dd>${S.mock.duplex?'Supported by printer':'Manual flip prompt'}</dd>
       <dt>Recent scans</dt><dd>${S.recent.length} kept · PIN-locked · 48 h</dd>
+      <dt>Storage server</dt><dd>${S.mock.serverDown?'Unreachable · holding new scans':'Connected'}</dd>
       <dt>Shown to devices as</dt><dd>${esc(S.sname)}</dd>
      </dl></div>
     <div class="card"><h2>Print queue</h2>${qList()}</div>
@@ -264,7 +265,7 @@ function vScan(){
      <button class="btn block" data-act="cancelscan">Cancel</button>`;
   if(s.phase==='done') stage=`<div class="lbl">${s.pages.length} page${s.pages.length===1?'':'s'} · ${s.res} dpi · ${s.fmt.toUpperCase()}</div>
      <div class="pages">${s.pages.map((p,i)=>`<div class="pg ${s.preset==='photo'?'photo':''}"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><em>${i+1}${p.side?(p.side==='back'?'b':'a'):''}</em></div>`).join('')}</div>
-     <div class="hint">Saved to Recent on this system and locked with your PIN. The tablet never keeps a copy: it only shows a preview. Deleted automatically after 48 hours, or sooner if you tap Delete now.</div>
+     <div class="hint">${S.mock.serverDown?'The storage server is unreachable. This scan is held on this system and saved when the server is back.':'Saved to Recent on your storage server and locked with your PIN.'} The tablet never keeps a copy: it only shows a preview. Deleted automatically after 48 hours, or sooner if you tap Delete now.</div>
      <div class="actions"><button class="btn primary" data-act="emailscan">${svg('mail')}Email</button>
       <button class="btn" data-act="phonelink">Get on phone (QR)</button>
       <button class="btn" data-act="addpage">Add pages</button>
@@ -335,13 +336,19 @@ function vSetup(){
     <div class="field"><label for="hold">Keep recent scans for</label><select id="hold"><option>24 hours</option><option selected>48 hours</option><option>72 hours</option></select></div>
     <div class="field"><label for="cap">Storage limit</label><select id="cap"><option>1 GB</option><option selected>2 GB</option><option>4 GB</option></select>
      <div class="note">Scans are removed after the time above, or sooner (oldest first) if the limit is reached. Files you upload to print are deleted right after printing.</div></div>
-    <div class="field"><label for="loc">Storage location</label><select id="loc"><option selected>Internal storage</option><option>USB drive · SanDisk 128 GB (112 GB free)</option></select></div>
-    <div class="field"><label for="path">Folder for recent scans and temporary files</label><input id="path" type="text" value="/var/lib/printos/recent">
-     <div class="note">Choose a USB drive to avoid wearing out the internal memory card. Scans already stored move to the new location.</div></div>
+    <div class="field"><span class="lbl">Storage server</span>
+     <div class="hint ${S.mock.serverDown?'warn':''}">${S.mock.serverDown?'Unreachable. New scans are held on this system until the server is back.':'Connected · 184 MB used'}</div></div>
+    <div class="field"><label for="sh">Server address</label><input id="sh" type="text" value="homeserver.lan:5432"></div>
+    <div class="field"><label for="sd">Database</label><input id="sd" type="text" value="printos"></div>
+    <div class="field"><label for="su">User</label><input id="su" type="text" value="printos"></div>
+    <div class="field"><label for="sp">Password</label><input id="sp" type="password" value="••••••••••••"></div>
+    <button class="btn" data-act="testsrv" style="margin-bottom:16px">Test connection</button>
+    <div class="note" style="margin-bottom:16px">Recent scans, favourites and settings are stored on your server. This system keeps no scans on its own memory card.</div>
     <div class="field"><label for="pin">Recent scans PIN</label><input id="pin" type="password" value="1234"></div>
     <button class="btn primary" data-act="saveset">Save settings</button></div></div>`;
 }
 function vRecent(){
+  if(S.mock.serverDown) return head('Recent scans','Storage server unreachable')+`<div class="card"><div class="hint warn">Recent scans live on your storage server, which this system cannot reach right now. New scans are held on this system and saved when it is back. Printing is not affected.</div></div>`;
   if(!S.unlocked){
     const d=[0,1,2,3].map(i=>`<i class="${i<S.pinEntry.length?'on':''}"></i>`).join('');
     return head('Recent scans','Kept for 48 hours. Enter your PIN to open them.')+`<div class="card" style="max-width:420px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:18px;align-items:center">
@@ -369,7 +376,7 @@ function mockbar(){
   const m=S.mock, b=(k,l)=>`<button data-mock="${k}" aria-pressed="${m[k]}">${l}</button>`;
   return `<details class="mockbar" ${S.mockOpen?'open':''}><summary>Prototype controls</summary>
    <div class="note">Flip these to see how the app reacts. They stand in for what the real printer would report.</div>
-   <div class="chips">${b('adf','Paper in feeder')}${b('duplex','Printer scans 2-sided')}${b('lowInk','Magenta low')}${b('asleep','Printer asleep')}${b('alt','Different printer')}</div></details>`;
+   <div class="chips">${b('adf','Paper in feeder')}${b('duplex','Printer scans 2-sided')}${b('lowInk','Magenta low')}${b('asleep','Printer asleep')}${b('alt','Different printer')}${b('serverDown','Storage server offline')}</div></details>`;
 }
 function modal(){
   const m=S.modal; if(!m) return '';
@@ -502,6 +509,7 @@ document.addEventListener('click',e=>{
    case 'simphone':startJob('Lease-agreement.pdf');break;
    case 'docopy':log(`Copied ${S.copy.copies} ${S.copy.copies===1?'copy':'copies'}`);toast('Copying… (mock)');break;
    case 'maint':toast(v+' (mock)');break;
+   case 'testsrv':toast(S.mock.serverDown?'Could not reach the storage server (mock)':'Connected to the storage server (mock)');break;
    case 'saveset':toast('Settings saved (mock)');break;
   }
 });
