@@ -12,6 +12,7 @@ It exists to replace vendor apps (first target: HP Smart with an HP Smart Tank 7
 |---|---|
 | Clickable UI mock (`mock/index.html`) | Done. Fake data, no backend |
 | Design decisions (`docs/design-decisions.md`) | Done, with open questions listed |
+| Storage server (`server/`) | Written. Database logic tested against PostgreSQL 16. `docker compose up` not yet run |
 | Backend, installer, first-boot bundle | Not started |
 | Testing against a real printer | Not started. Several assumptions below must be verified on hardware first |
 
@@ -105,7 +106,7 @@ The print server is the only thing that talks to the printer. Everything else re
 | 13 | **Web UI, not a native app** | One codebase for tablet, phone and desktop. No app store. Light enough for a cheap tablet | No offline use |
 | 14 | **Vendor-neutral naming in the UI** | The UI says "PrintOS", "this system" and "the printer". It never mentions the Pi or other internals | The README and docs carry the technical detail instead |
 | 15 | **No custom printer firmware** | Printer firmware is signed and undocumented, and it adds nothing to these goals | None |
-| 16 | **PostgreSQL as the only server component** | One container holds metadata and the scan files (as large objects), so there is one thing to run, secure and back up. Volume is small: 48 hours of scans | Not the cleanest long-term design for big files. An object store such as MinIO can be added later behind the same interface |
+| 16 | **PostgreSQL as the only server component** | One container holds metadata and the scan pages (as `bytea`, so deleting a scan deletes its pages), so there is one thing to run, secure and back up. Volume is small: 48 hours of scans | Not the cleanest long-term design for big files. An object store such as MinIO can be added later behind the same interface |
 | 17 | **Graceful when the server is down** | Printing, discovery and copy do not need the server. New scans wait in a capped RAM spool and are flushed when it returns. The UI shows a banner and Recent is unavailable | A reboot of the print server while the server is down loses the spooled scans |
 | 18 | **Config on the server, cached on the print server** | Favourites, presets and settings survive replacing the Pi. A read-only local copy keeps the UI usable if the server is down | Two copies to keep consistent. The server wins |
 | 19 | **Database access is narrow** | The print server connects with a dedicated, minimum-privilege role over TLS, and the server's firewall only accepts that machine. The tablet never contacts the server: previews and downloads go through the print server | Credentials for that role live on the print server |
@@ -161,10 +162,20 @@ Current files:
 ```
 PrintHub/
 ├── README.md                  This file
+├── .gitignore                 Keeps server secrets (.env, certs) out of git
 ├── docs/
 │   └── design-decisions.md    Detailed decisions, open questions, discovery matrix
-└── mock/
-    └── index.html             Clickable UI prototype (single file, no build)
+├── mock/
+│   └── index.html             Clickable UI prototype (single file, no build)
+└── server/                    Home server side (see server/README.md)
+    ├── README.md              Setup, lock-down, backups, what was and was not tested
+    ├── docker-compose.yml     PostgreSQL container (TLS) and the expiry job
+    ├── schema.sql             Tables, triggers, row-level security, privileges, purge function
+    ├── pg_hba.conf            Who may connect: TLS only, from the print server
+    ├── gen-certs.sh           Self-signed TLS certificate for the server
+    ├── .env.example           Template for the three database passwords
+    └── initdb/
+        └── 01-roles.sh        Creates the print server and janitor roles on first start
 ```
 
 Planned, not yet created:
@@ -175,9 +186,6 @@ PrintHub/
 ├── frontend/                  The production UI, built from the mock
 ├── installer/
 │   └── install.sh             Installs CUPS, ipp-usb, Avahi, scanner sharing, the app and its service
-├── server/                    Home server side
-│   ├── docker-compose.yml     PostgreSQL container with a volume and TLS
-│   └── schema.sql             Tables, expiry job, minimum-privilege role
 ├── bootfs/                    Files to copy onto the SD card's boot partition (SSH, first-run setup)
 └── docs/
     └── hardware-checklist.md  First-run checks for a real printer

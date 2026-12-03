@@ -1,0 +1,6 @@
+# Secrets for the storage server
+server/.env
+server/certs/
+
+# Local noise
+.DS_Store

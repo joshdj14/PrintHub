@@ -97,13 +97,16 @@ Persistent data lives on a **home server** (a container or VM running PostgreSQL
 | C. Small storage API service in front | The Pi talks HTTP to a service that owns the database | Most flexible, but it adds code to write and secure |
 | D. SQLite on a network share | A file database over NFS or SMB | Not recommended: file locking over the network is unreliable |
 
-### Schema sketch (not final)
+### Schema
+
+The real schema is `server/schema.sql`. In short:
 
 - `scans(id, created_at, expires_at, name, format, page_count, size_bytes)`
-- `scan_pages(scan_id, page_no, side, data)`, where `data` is a large object or `bytea`
+- `scan_pages(scan_id, page_no, side, mime_type, data)`, where `data` is `bytea`
 - `favourites(id, name, email)`
 - `settings(key, value)`
-- `auth(pin_hash, failed_attempts, locked_until)`
+- `auth(pin_hash, failed_attempts, locked_until)`, a single row
+- `activity(id, at, text)`
 
 Reads always filter on `expires_at > now()`, and a scheduled job on the server (`pg_cron` or equivalent) deletes expired rows, so an expired scan is never served even if the job is late.
 
