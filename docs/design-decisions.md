@@ -154,7 +154,8 @@ Reads always filter on `expires_at > now()`, and a scheduled job on the server (
 - Home shows the three tiles (Scan full width, Copy, Print) and the print queue. A single arrow bar below them expands Status, Ink and Recent activity, and it summarises what needs attention (low ink, server unreachable) while collapsed.
 - Emailing is a button on the scan result, not a separate tile.
 - Other screens: Recent (PIN-locked), Ink (levels and maintenance), Setup (connection, email, favourites, storage, other devices).
-- Touch targets are 48 to 56 px or larger. Layout is a left rail on tablets and a bottom tab bar on phones. It follows the system light or dark theme.
+- The UI scales with the screen: all sizes are relative to a root font size that grows with the viewport (16 px on phones and small tablets, up to about 26 px on large displays), so touch targets and text grow together. Checked at 390, 800, 1100 and 1920 px wide with no sideways scrolling.
+- Touch targets are at least 48 px at the smallest size. Layout is a left rail on tablets and a bottom tab bar on phones. It follows the system light or dark theme.
 
 ## Out of scope
 
