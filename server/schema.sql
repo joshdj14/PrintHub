@@ -116,7 +116,7 @@ CREATE INDEX activity_at_idx ON activity (at DESC);
 
 -- ---------------------------------------------------------------- expiry and size limit
 
--- Called every 10 minutes by the janitor container. Returns the number of scans removed.
+-- Called every 10 minutes by the janitor (container or systemd timer). Returns the number of scans removed.
 CREATE FUNCTION printos_purge_expired() RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE

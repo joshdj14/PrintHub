@@ -12,7 +12,7 @@ It exists to replace vendor apps (first target: HP Smart with an HP Smart Tank 7
 |---|---|
 | Clickable UI mock (`mock/index.html`) | Done. Fake data, no backend |
 | Design decisions (`docs/design-decisions.md`) | Done, with open questions listed |
-| Storage server (`server/`) | Written. Database logic tested against PostgreSQL 16. `docker compose up` not yet run |
+| Storage server (`server/`) | Written. Database logic tested against PostgreSQL 16. Native install for a Debian LXC (`server/native/`) written, not yet run. `docker compose up` not yet run |
 | Backend, installer, first-boot bundle | Not started |
 | Testing against a real printer | Not started. Several assumptions below must be verified on hardware first |
 
@@ -163,6 +163,7 @@ Current files:
 PrintHub/
 ├── README.md                  This file
 ├── .gitignore                 Keeps server secrets (.env, certs) out of git
+├── .gitattributes             Unix line endings, so the scripts run on Linux
 ├── docs/
 │   └── design-decisions.md    Detailed decisions, open questions, discovery matrix
 ├── mock/
@@ -174,6 +175,10 @@ PrintHub/
     ├── pg_hba.conf            Who may connect: TLS only, from the print server
     ├── gen-certs.sh           Self-signed TLS certificate for the server
     ├── .env.example           Template for the three database passwords
+    ├── native/                Install without Docker on a Debian 12 LXC or VM
+    │   ├── install.sh         PostgreSQL 16, TLS, access rules, roles, schema, expiry timer
+    │   ├── check.sh           Checks roles, TLS-only access, row-level security and expiry
+    │   └── pg_hba.conf        Access rules for the native install
     └── initdb/
         └── 01-roles.sh        Creates the print server and janitor roles on first start
 ```

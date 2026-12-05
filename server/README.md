@@ -2,7 +2,45 @@
 
 A PostgreSQL container that holds everything PrintOS keeps: recent scans (48 hours), favourite email recipients, settings, activity and the PIN hash. The print server stores nothing durable of its own.
 
-Run it on your home server: a Proxmox VM, or an LXC container with nesting enabled so Docker works.
+There are two ways to run it. Both use the same `schema.sql` and role script.
+
+- **Native (recommended on Proxmox):** PostgreSQL 16 installed directly in a Debian 12 LXC container or VM, with the expiry job as a systemd timer. No Docker. See [Native install](#native-install-debian-12-lxc-or-vm).
+- **Docker Compose:** for a machine that already runs Docker. See [Set up with Docker](#set-up-with-docker).
+
+## Native install (Debian 12 LXC or VM)
+
+On the Proxmox host, create an unprivileged Debian 12 container (1 GB RAM, 8 GB disk, a static IP), then inside it, as root:
+
+```
+apt-get update && apt-get install -y git
+git clone -b claude/pi-printer-server-gui-sfk6ww https://github.com/joshdj14/PrintHub
+./PrintHub/server/native/install.sh 192.168.0.0/24     # who may connect: the print server's address
+./PrintHub/server/native/check.sh
+```
+
+`install.sh` does the following:
+
+- Installs PostgreSQL 16 from apt.postgresql.org (Debian 12 ships 15).
+- Creates `server/.env` with random passwords (mode 600) if it does not exist.
+- Makes a TLS certificate in `/etc/printos/certs` for the container's hostname and IP.
+- Writes `conf.d/printos.conf` (listen on localhost and the LAN address only, TLS on) and the access rules from `native/pg_hba.conf`.
+- Creates the roles and schema if missing, and a `printos-janitor.timer` that runs the expiry function every 10 minutes.
+
+Run it again with the print server's own address (for example `192.168.0.60/32`) once you know it. Running it again keeps the data, passwords and certificate.
+
+Differences from the Docker setup:
+
+- `printos_admin` owns the database but cannot log in at all. Administer as the `postgres` system user: `runuser -u postgres -- psql -d printos`.
+- The janitor runs as the system user `printos-janitor` and logs in over the local socket by peer authentication, so it needs no password and no network access.
+- `ADMIN_PASSWORD` is not used.
+
+`check.sh` runs the checks from [Check that it works](#check-that-it-works) on the server itself. It also inserts one already-expired test scan to check the triggers, row-level security and the expiry job. When the allowed range is a single print server, the TLS login test has to be run from that print server instead.
+
+Backups on a native install:
+
+```
+runuser -u postgres -- pg_dump -d printos --table=favourites --table=settings --table=auth > printos-config.sql
+```
 
 ## Files
 
@@ -14,8 +52,13 @@ Run it on your home server: a Proxmox VM, or an LXC container with nesting enabl
 | `pg_hba.conf` | Who may connect, from where. TLS is required |
 | `gen-certs.sh` | Makes a self-signed TLS certificate for the server |
 | `.env.example` | Template for the three passwords |
+| `native/install.sh` | Native install on Debian 12, no Docker |
+| `native/check.sh` | Runs the checks below on a native install |
+| `native/pg_hba.conf` | Access rules for the native install |
 
-## Set up
+## Set up with Docker
+
+Run it on a Proxmox VM, or an LXC container with nesting enabled so Docker works.
 
 You need Docker with the Compose plugin and `openssl`.
 
@@ -67,5 +110,7 @@ Or back up the whole `printos_pgdata` Docker volume with the rest of your home s
 ## Tested and not tested
 
 Tested against a local PostgreSQL 16: the role script (including passwords with quotes), `schema.sql`, the expiry and size-limit function, the row-level security rules, privilege denials, and the page counting and expiry triggers.
+
+Native install (`native/`): written without a Linux machine to run it on. Only a shell syntax check was done. It is being tried for the first time on a Proxmox LXC; this section will be updated with the result.
 
 Not tested: `docker compose up` itself, because the build environment had no Docker daemon. The Compose file passes `docker compose config` but has never been started. Expect to fix small things, most likely certificate ownership (`gen-certs.sh` sets it to uid 999, which the official image uses) or the subnet in `docker-compose.yml` if `172.30.30.0/24` clashes with something on your host.

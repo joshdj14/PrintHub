@@ -10,7 +10,9 @@ set -euo pipefail
 
 HOST="${1:?Usage: ./gen-certs.sh <hostname> [ip-address]}"
 IP="${2:-}"
-DIR="$(cd "$(dirname "$0")" && pwd)/certs"
+DIR="${CERT_DIR:-$(cd "$(dirname "$0")" && pwd)/certs}"
+# The official postgres image runs as uid 999. The native installer passes postgres:postgres.
+OWNER="${CERT_OWNER:-999:999}"
 
 mkdir -p "$DIR"
 
