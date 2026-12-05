@@ -59,6 +59,7 @@ JANITOR_PASSWORD="$(sed -n 's/^JANITOR_PASSWORD=//p' "$ENVFILE" | tail -1)"
 echo "== TLS certificate ($CERTDIR)"
 if [ -f "$CERTDIR/server.crt" ] && [ -f "$CERTDIR/server.key" ]; then
   echo "Keeping the existing certificate. Delete $CERTDIR to make a new one."
+  chown postgres:postgres "$CERTDIR/server.key" "$CERTDIR/server.crt"
 else
   install -d -m 755 /etc/printos
   install -d -m 755 "$CERTDIR"
