@@ -86,8 +86,10 @@ PrivateTmp=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
+install -m 0644 "$REPO/installer/printos-avahi.service" /etc/avahi/services/printos.service
 systemctl daemon-reload
 systemctl enable --now cups avahi-daemon
+systemctl reload avahi-daemon || true
 systemctl enable ipp-usb
 systemctl enable printos.service
 systemctl restart printos.service
@@ -111,4 +113,4 @@ echo "PrintOS answers on port $PORT."
 say "Done. Still to do when the printer is connected"
 echo "- Create the CUPS queue named in PRINTOS_CUPS_QUEUE (default PrintOS) with lpadmin."
 echo "- Check eSCL and IPP on the printer (see README, assumptions 1 and 3)."
-echo "- Discovery (CUPS sharing, AirScan/AirSane) is not configured by this script."
+echo "- Printer discovery (CUPS sharing, AirScan/AirSane) is not configured. PrintOS itself is advertised as printos.local via mDNS."
