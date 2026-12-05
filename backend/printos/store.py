@@ -240,6 +240,9 @@ class PostgresStore:
                 "colour_mode", "duplex", "page_count", "size_bytes")
         scan = dict(zip(keys, row))
         scan["id"] = str(scan["id"])
+        # Same units as MemoryStore: seconds since the epoch.
+        scan["created_at"] = scan["created_at"].timestamp()
+        scan["expires_at"] = scan["expires_at"].timestamp()
         scan["pages"] = []
         return scan
 
