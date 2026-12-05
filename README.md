@@ -12,7 +12,7 @@ It exists to replace vendor apps (first target: HP Smart with an HP Smart Tank 7
 |---|---|
 | Clickable UI mock (`mock/index.html`) | Done. Fake data, no backend |
 | Design decisions (`docs/design-decisions.md`) | Done, with open questions listed |
-| Storage server (`server/`) | Written. Database logic tested against PostgreSQL 16. Native install for a Debian LXC (`server/native/`) run on Proxmox: 14 of 14 checks pass. `docker compose up` not yet run |
+| Storage server (`server/`) | Native install for a Debian LXC (`server/native/`) on Proxmox, the path in use: checks pass and the Pi connects over TLS. The Docker Compose file is kept for other hosts but has never been started |
 | Backend | Written, 116 tests pass on a Pi 3B+ against the real PostgreSQL. Printer is simulated, so no real scan or print has been tested |
 | Production UI (`frontend/`) | Written and served by the backend. Not yet run in a browser |
 | Installer (`installer/install.sh`) | Run on the test Pi: service installed, enabled, answering, and advertised over mDNS as printos.local (not checked from another device). Printer queue and printer discovery not set up |
@@ -173,7 +173,7 @@ PrintHub/
 │   └── index.html             Clickable UI prototype (single file, no build)
 └── server/                    Home server side (see server/README.md)
     ├── README.md              Setup, lock-down, backups, what was and was not tested
-    ├── docker-compose.yml     PostgreSQL container (TLS) and the expiry job
+    ├── docker-compose.yml     PostgreSQL container (TLS) and the expiry job. Not used on the Proxmox setup; never started
     ├── schema.sql             Tables, triggers, row-level security, privileges, purge function
     ├── pg_hba.conf            Who may connect: TLS only, from the print server
     ├── gen-certs.sh           Self-signed TLS certificate for the server
