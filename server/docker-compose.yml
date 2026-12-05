@@ -1,0 +1,104 @@
+# PrintOS storage server: PostgreSQL for recent scans, favourites, settings and the PIN hash.
+# Run this on your home server (a Proxmox VM, or an LXC with nesting enabled).
+#
+#   cp .env.example .env        # then set the three passwords
+#   ./gen-certs.sh homeserver.lan 192.168.0.50   # TLS certificate for this server's name and IP
+#   docker compose up -d
+#
+# See server/README.md for the full steps, firewall rules and backups.
+
+name: printos
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: printos
+      POSTGRES_USER: printos_admin          # owner of the database; never reachable over the network
+      POSTGRES_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      PRINTOS_APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      PRINTOS_JANITOR_PASSWORD: ${JANITOR_PASSWORD:?Set JANITOR_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/certs/server.crt
+      - -c
+      - ssl_key_file=/certs/server.key
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - listen_addresses=*
+      - -c
+      - max_connections=20
+      - -c
+      - log_connections=on
+    ports:
+      # Set BIND_ADDRESS in .env to the server's LAN IP to avoid listening on every interface.
+      - "${BIND_ADDRESS:-0.0.0.0}:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./certs:/certs:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      # Run once, on first start only, in file-name order.
+      - ./initdb/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+      - ./schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U printos_admin -d printos"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      printos:
+        ipv4_address: 172.30.30.10
+
+  # Deletes expired scans and enforces the size limit. It connects as a role that can run
+  # one function and nothing else, so it cannot read any scan.
+  janitor:
+    image: postgres:16
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: printos
+      PGUSER: printos_janitor
+      PGPASSWORD: ${JANITOR_PASSWORD:?Set JANITOR_PASSWORD in .env}
+      PGSSLMODE: require
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        while true; do
+          psql -X -q -v ON_ERROR_STOP=1 -c "SELECT printos_purge_expired();" || echo "purge failed, will retry"
+          sleep 600
+        done
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    networks:
+      printos:
+        ipv4_address: 172.30.30.11
+
+volumes:
+  pgdata:
+
+networks:
+  printos:
+    ipam:
+      config:
+        - subnet: 172.30.30.0/24

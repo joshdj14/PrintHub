@@ -53,7 +53,8 @@ Everything the UI shows should be read from the printer or the system. If the pr
 | Glass, feeder, two-sided scan, resolutions | eSCL `ScannerCapabilities` | Needs eSCL |
 | Feeder loaded or empty | eSCL `ScannerStatus` | Loaded or empty only, never a sheet count |
 | Print queue | CUPS | |
-| Network name, storage used and free, USB drive | The system | |
+| Network name | The system | |
+| Storage used, recent scans | The home server | |
 | Maintenance actions (clean, align, test page) | Printer-specific commands | May not exist over USB. Hidden when unsupported |
 
 Not readable from outside, so not shown: whether the printer's Wi-Fi is off, whether its automatic updates are off, and whether HP cloud services are enabled. Setup includes a reminder to keep them off instead.
@@ -63,7 +64,7 @@ Not readable from outside, so not shown: whether the printer's Wi-Fi is off, whe
 - Raspberry Pi 3B+ is enough for print, scan and email at 150 to 300 dpi.
 - OCR, 600 dpi colour assembly and Office printing are slow or unsuitable on 1 GB of RAM. Upgrade to a Pi 4 or 5 if those matter. Keep heavy features optional and off by default.
 - OS: Raspberry Pi OS Lite (64-bit) or DietPi. Both are Debian-based. The setup script should be Debian-generic.
-- The Pi sits in an office that nobody else touches, so disk encryption is not required.
+- The Pi sits in an office that nobody else touches, so disk encryption is not required. It writes no scan data to its card.
 
 ## Scanning
 
@@ -75,13 +76,65 @@ Not readable from outside, so not shown: whether the printer's Wi-Fi is off, whe
 
 ## Storage and privacy
 
-- Scans are saved automatically to a **Recent** list and kept for **48 hours**. Retention (24, 48 or 72 hours) and a size limit (default 2 GB, oldest removed first) are settings.
-- **Storage location is a setting.** It is a drive picker (internal storage or a detected USB drive) plus a folder path, and it covers recent scans and all temporary files such as uploads waiting to print. Moving it to a USB drive avoids wearing out the SD card. Existing scans are moved when it changes.
+### Where data lives
+
+Persistent data lives on a **home server** (a container or VM running PostgreSQL), not on the print server. The print server's memory card holds only the OS and the app, so there is no scan-related wear.
+
+| Data | Where | Notes |
+|---|---|---|
+| Recent scans (pages, metadata) | Home server database | Kept 48 hours, then deleted by the server |
+| Favourite recipients, presets, settings | Home server database | Cached read-only on the print server |
+| PIN hash and lockout counters | Home server database | Open question: shared or per print server |
+| Print uploads | Print server RAM only | Deleted as soon as printing finishes. Never sent to the home server |
+| Scans waiting for the server | Print server RAM spool, capped | Flushed when the server returns |
+
+### Options considered for the server
+
+| Option | What it is | Verdict |
+|---|---|---|
+| A. PostgreSQL only | Metadata in tables, scan files as large objects in the same database | **Chosen.** One container to run and back up. Fine for 48 hours of scans |
+| B. PostgreSQL plus object store (MinIO) | Metadata in Postgres, files in S3-compatible storage | Cleaner for big files, but two containers. Can be added later |
+| C. Small storage API service in front | The Pi talks HTTP to a service that owns the database | Most flexible, but it adds code to write and secure |
+| D. SQLite on a network share | A file database over NFS or SMB | Not recommended: file locking over the network is unreliable |
+
+### Schema
+
+The real schema is `server/schema.sql`. In short:
+
+- `scans(id, created_at, expires_at, name, format, page_count, size_bytes)`
+- `scan_pages(scan_id, page_no, side, mime_type, data)`, where `data` is `bytea`
+- `favourites(id, name, email)`
+- `settings(key, value)`
+- `auth(pin_hash, failed_attempts, locked_until)`, a single row
+- `activity(id, at, text)`
+
+Reads always filter on `expires_at > now()`, and a scheduled job on the server (`pg_cron` or equivalent) deletes expired rows, so an expired scan is never served even if the job is late.
+
+### Behaviour when the server is unreachable
+
+- Printing, copying, discovery and printer status keep working. None of them need the server.
+- New scans wait in a capped RAM spool and are saved when the server is back. The UI says so.
+- Recent is unavailable, because the PIN check and the scan list both come from the server.
+- Settings and favourites come from the local read-only cache.
+- Risk: if the print server reboots while the home server is down, spooled scans are lost.
+
+### Security
+
+- The print server connects with a dedicated minimum-privilege database role over TLS. The server's firewall accepts only that machine.
+- The tablet never talks to the home server. Previews and phone links are served by the print server.
 - Recent scans are opened with a **PIN**. The screen locks when the user leaves it. Lock out for 5 minutes after 5 wrong tries.
 - The person who just scanned can email or share their own result without the PIN.
-- **Nothing is downloaded to the tablet.** The tablet only shows previews. Serve previews with `Cache-Control: no-store`, no service worker, and run the tablet in a kiosk browser with downloads blocked.
+- No disk encryption: both machines sit in a private home or office.
+
+### Retention and limits
+
+- Retention (24, 48 or 72 hours) and a size limit (default 2 GB, oldest removed first) are settings, enforced on the server.
+
+### Nothing is downloaded to the tablet
+
+- The tablet only shows previews. Serve previews with `Cache-Control: no-store`, no service worker, and run the tablet in a kiosk browser with downloads blocked.
 - Scans leave the system by email (sent over SMTP) or by a one-time phone QR link (expires after 5 minutes, works once).
-- Print uploads are deleted as soon as printing finishes. There is no printing from files stored on the system.
+- Print uploads are deleted as soon as printing finishes. There is no printing from stored files.
 
 ## Email
 
@@ -98,10 +151,11 @@ Not readable from outside, so not shown: whether the printer's Wi-Fi is off, whe
 
 ## UI
 
-- Home has three tiles: Scan (full width), Copy, Print. Beside them: status, print queue, ink summary and recent activity.
+- Home shows the three tiles (Scan full width, Copy, Print) and the print queue. A single arrow bar below them expands Status, Ink and Recent activity, and it summarises what needs attention (low ink, server unreachable) while collapsed.
 - Emailing is a button on the scan result, not a separate tile.
 - Other screens: Recent (PIN-locked), Ink (levels and maintenance), Setup (connection, email, favourites, storage, other devices).
-- Touch targets are 48 to 56 px or larger. Layout is a left rail on tablets and a bottom tab bar on phones. It follows the system light or dark theme.
+- The UI scales with the screen: all sizes are relative to a root font size that grows with the viewport (16 px on phones and small tablets, up to about 26 px on large displays), so touch targets and text grow together. Checked at 390, 800, 1100 and 1920 px wide with no sideways scrolling.
+- Touch targets are at least 48 px at the smallest size. Layout is a left rail on tablets and a bottom tab bar on phones. It follows the system light or dark theme.
 
 ## Out of scope
 
