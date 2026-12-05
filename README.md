@@ -14,7 +14,7 @@ It exists to replace vendor apps (first target: HP Smart with an HP Smart Tank 7
 | Design decisions (`docs/design-decisions.md`) | Done, with open questions listed |
 | Storage server (`server/`) | Native install for a Debian LXC (`server/native/`) on Proxmox, the path in use: checks pass and the Pi connects over TLS. The Docker Compose file is kept for other hosts but has never been started |
 | Backend | Written, 116 tests pass on a Pi 3B+ against the real PostgreSQL. Printer is simulated, so no real scan or print has been tested |
-| Production UI (`frontend/`) | Written and served by the backend. Not yet run in a browser |
+| Production UI (`frontend/`) | Served by the test Pi. Opened in a browser: home and Status pages render, no console errors. Scan, copy, print, PIN and email flows not yet clicked through; simulated printer only |
 | Installer (`installer/install.sh`) | Run on the test Pi: service installed, enabled, answering, and advertised over mDNS as printos.local (not checked from another device). Printer queue and printer discovery not set up |
 | Boot partition (`bootfs/`) | Notes and SSH enable file only. Not tested on a fresh SD card |
 | Testing against a real printer | Not started. Several assumptions below must be verified on hardware first |
