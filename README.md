@@ -15,7 +15,7 @@ It exists to replace vendor apps (first target: HP Smart with an HP Smart Tank 7
 | Storage server (`server/`) | Written. Database logic tested against PostgreSQL 16. Native install for a Debian LXC (`server/native/`) run on Proxmox: 14 of 14 checks pass. `docker compose up` not yet run |
 | Backend | Written, 116 tests pass on a Pi 3B+ against the real PostgreSQL. Printer is simulated, so no real scan or print has been tested |
 | Production UI (`frontend/`) | Written and served by the backend. Not yet run in a browser |
-| Installer (`installer/install.sh`) | Run on the test Pi: service installed, enabled and answering. Printer queue and discovery not set up |
+| Installer (`installer/install.sh`) | Run on the test Pi: service installed, enabled, answering, and advertised over mDNS as printos.local (not checked from another device). Printer queue and printer discovery not set up |
 | Boot partition (`bootfs/`) | Notes and SSH enable file only. Not tested on a fresh SD card |
 | Testing against a real printer | Not started. Several assumptions below must be verified on hardware first |
 
