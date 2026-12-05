@@ -99,8 +99,14 @@ pg_isready -q || { echo "PostgreSQL did not start. See: journalctl -u postgresql
 echo "== Database, roles and schema"
 [ "$(sql -c "SELECT 1 FROM pg_roles WHERE rolname = 'printos_admin'")" = 1 ] ||
   sql -c "CREATE ROLE printos_admin NOLOGIN"
+# UTF-8 is required: under SQL_ASCII the driver returns text as bytes, so names and page types break.
 [ "$(sql -c "SELECT 1 FROM pg_database WHERE datname = 'printos'")" = 1 ] ||
-  sql -c "CREATE DATABASE printos OWNER printos_admin"
+  sql -c "CREATE DATABASE printos OWNER printos_admin TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C.UTF-8' LC_CTYPE 'C.UTF-8'"
+ENC="$(sql -d printos -c "SHOW server_encoding")"
+if [ "$ENC" != "UTF8" ]; then
+  echo "The printos database is $ENC, not UTF8. Drop it (DROP DATABASE printos WITH (FORCE)) and run this again." >&2
+  exit 1
+fi
 if [ "$(sql -c "SELECT 1 FROM pg_roles WHERE rolname = 'printos_app'")" != 1 ]; then
   POSTGRES_USER=postgres POSTGRES_DB=printos \
   PRINTOS_APP_PASSWORD="$APP_PASSWORD" PRINTOS_JANITOR_PASSWORD="$JANITOR_PASSWORD" \

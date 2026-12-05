@@ -42,6 +42,7 @@ echo
 
 # --- service and listening addresses
 check "PostgreSQL is running" "$(systemctl is-active postgresql@16-main)" active
+check "Database encoding is UTF8" "$(su_sql -c "SHOW server_encoding")" UTF8
 check "Expiry timer is active" "$(systemctl is-active printos-janitor.timer)" active
 listen="$(ss -Hltn 'sport = :5432' | awk '{print $4}' | sort | tr '\n' ' ')"
 if echo "$listen" | grep -qE '(^| )(0\.0\.0\.0|\*|\[::\]):5432'; then
