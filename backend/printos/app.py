@@ -32,6 +32,7 @@ from .errors import BadRequest, NotFound, PrintOSError, StoreUnavailable
 from .mail import Mailer
 from .pin import PinGuard
 from .printer.base import Printer
+from .share import ShareLinks
 from .spool import ScanSpool
 from .store import MemoryStore, PostgresStore
 from .uploads import PhoneUploads, sniff_type
@@ -130,6 +131,7 @@ def create_app(settings: Settings | None = None, *, store=None, printer: Printer
                     lock_seconds=settings.pin_lock_seconds,
                     unlock_ttl_seconds=settings.unlock_ttl_seconds)
     uploads = PhoneUploads(clock, ttl_seconds=settings.qr_ttl_seconds)
+    share = ShareLinks(clock, ttl_seconds=settings.qr_ttl_seconds)
     spool = ScanSpool(settings.spool_limit_bytes)
     lock = threading.RLock()
     drafts: dict[str, dict[str, Any]] = {}
@@ -250,6 +252,7 @@ def create_app(settings: Settings | None = None, *, store=None, printer: Printer
         return {
             "printer": printer.status(),
             "server": {"reachable": reachable, "waiting_scans": len(spool)},
+            "email": {"configured": mailer.configured},
             "network": network_name(),
             "share_name": _share_name(),
         }
@@ -377,6 +380,45 @@ def create_app(settings: Settings | None = None, *, store=None, printer: Printer
         mime, data = found
         return Response(content=data, media_type=mime)
 
+    @app.post("/api/scans/{scan_id}/phone-link")
+    def phone_link(scan_id: str, request: Request):
+        if not can_see_scan(request, scan_id):
+            raise NeedsPin("Enter the PIN to continue.")
+        scan = find_scan(scan_id)
+        if scan is None:
+            raise NotFound("That scan has expired or does not exist.")
+        link = share.create(scan_id, len(scan["pages"]))
+        url = f"{settings.public_base_url.rstrip('/')}/share/{link['token']}"
+        return {"url": url, "expires_at": link["expires_at"], "qr_svg": _qr_svg(url)}
+
+    @app.get("/share/{token}", response_class=HTMLResponse)
+    def share_page(token: str):
+        if not TOKEN_RE.match(token):
+            return HTMLResponse(_upload_html("This link is not valid."), status_code=404)
+        link = share.get(token)
+        scan = find_scan(link["scan_id"])
+        if scan is None:
+            raise NotFound("That scan has expired or does not exist.")
+        items = "".join(
+            f'<li><a href="/share/{token}/{p["page_no"]}" download>Page {p["page_no"]}</a></li>'
+            for p in scan["pages"])
+        return HTMLResponse(_upload_html(f"<ul>{items}</ul><p>Tap a page to save it. "
+                                         "This link works once for each page and expires in five minutes.</p>"))
+
+    @app.get("/share/{token}/{page_no}")
+    def share_download(token: str, page_no: int):
+        if not TOKEN_RE.match(token):
+            raise NotFound("This link is not valid.")
+        link = share.get(token)
+        found = find_page(link["scan_id"], page_no)
+        if found is None:
+            raise NotFound("That page is not available.")
+        mime, data = found
+        share.mark_page(token, page_no)
+        ext = "jpg" if mime == "image/jpeg" else "pdf" if mime == "application/pdf" else "png"
+        return Response(content=data, media_type=mime, headers={
+            "Content-Disposition": f'attachment; filename="scan-page-{page_no}.{ext}"'})
+
     @app.delete("/api/scans/{scan_id}")
     def delete_scan(scan_id: str, request: Request):
         require_pin(request)
@@ -486,11 +528,7 @@ def create_app(settings: Settings | None = None, *, store=None, printer: Printer
     def print_qr(body: PrintOptions):
         link = uploads.create(body.model_dump())
         url = f"{settings.public_base_url.rstrip('/')}/upload/{link['token']}"
-        image = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage)
-        buffer = io.BytesIO()
-        image.save(buffer)
-        return {"url": url, "expires_at": link["expires_at"],
-                "qr_svg": buffer.getvalue().decode("utf-8")}
+        return {"url": url, "expires_at": link["expires_at"], "qr_svg": _qr_svg(url)}
 
     @app.get("/upload/{token}", response_class=HTMLResponse)
     def upload_page(token: str):
@@ -536,6 +574,13 @@ def create_app(settings: Settings | None = None, *, store=None, printer: Printer
 
 
 # ---------------------------------------------------------------- module helpers
+
+def _qr_svg(url: str) -> str:
+    image = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage)
+    buffer = io.BytesIO()
+    image.save(buffer)
+    return buffer.getvalue().decode("utf-8")
+
 
 def _new_id() -> str:
     import uuid
