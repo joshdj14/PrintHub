@@ -30,7 +30,7 @@ def world(clock):
 def test_pages_become_one_pdf():
     pdf = pages_to_pdf([jpeg(), jpeg("L")])
     assert pdf.startswith(b"%PDF")
-    assert pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") >= 2 or b"/Count 2" in pdf
+    assert b"/Count 2" in pdf
 
 
 def test_pdf_needs_at_least_one_page():
