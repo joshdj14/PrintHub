@@ -31,6 +31,7 @@ from .config import Settings
 from .errors import BadRequest, NotFound, PrintOSError, StoreUnavailable
 from .mail import Mailer
 from .pin import PinGuard
+from .pdf import pages_to_pdf
 from .printer.base import Printer
 from .share import ShareLinks
 from .spool import ScanSpool
@@ -88,6 +89,12 @@ class PinChange(BaseModel):
 class FavouriteBody(BaseModel):
     name: str = Field(max_length=80)
     email: str = Field(max_length=254)
+
+
+class CopyBody(BaseModel):
+    copies: int = Field(default=1, ge=1, le=99)
+    colour: Literal["color", "gray", "bw"] = "color"
+    source: Literal["auto", "feeder", "glass"] = "auto"
 
 
 class PrintOptions(BaseModel):
@@ -554,6 +561,20 @@ def create_app(settings: Settings | None = None, *, store=None, printer: Printer
         del data  # the upload is not kept once it has been handed to the printer
         log(f"Printed from phone: {options['name']}")
         return HTMLResponse(_upload_html("Sent to the printer."))
+
+    @app.post("/api/copy")
+    def copy(body: CopyBody):
+        with lock:
+            flush_spool()
+        source = page_source(body.source)
+        pages = printer.scan(source=source, colour=body.colour, dpi=300)
+        document = pages_to_pdf(pages)
+        job = printer.print_file(document, "application/pdf", {
+            "name": "Copy", "copies": body.copies, "duplex": "none",
+            "colour": "gray" if body.colour in ("gray", "bw") else "color"})
+        del document
+        log(f"Copied {len(pages)} page{'s' if len(pages) != 1 else ''}")
+        return {"job_id": job, "pages": len(pages), "copies": body.copies}
 
     @app.get("/api/print/queue")
     def queue():
