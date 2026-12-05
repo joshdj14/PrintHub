@@ -12,7 +12,7 @@ It exists to replace vendor apps (first target: HP Smart with an HP Smart Tank 7
 |---|---|
 | Clickable UI mock (`mock/index.html`) | Done. Fake data, no backend |
 | Design decisions (`docs/design-decisions.md`) | Done, with open questions listed |
-| Storage server (`server/`) | Written. Database logic tested against PostgreSQL 16. Native install for a Debian LXC (`server/native/`) written, not yet run. `docker compose up` not yet run |
+| Storage server (`server/`) | Written. Database logic tested against PostgreSQL 16. Native install for a Debian LXC (`server/native/`) run on Proxmox: 14 of 14 checks pass. `docker compose up` not yet run |
 | Backend, installer, first-boot bundle | Not started |
 | Testing against a real printer | Not started. Several assumptions below must be verified on hardware first |
 

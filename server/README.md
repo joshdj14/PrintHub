@@ -111,6 +111,8 @@ Or back up the whole `printos_pgdata` Docker volume with the rest of your home s
 
 Tested against a local PostgreSQL 16: the role script (including passwords with quotes), `schema.sql`, the expiry and size-limit function, the row-level security rules, privilege denials, and the page counting and expiry triggers.
 
-Native install (`native/`): written without a Linux machine to run it on. Only a shell syntax check was done. It is being tried for the first time on a Proxmox LXC; this section will be updated with the result.
+Native install (`native/`): run on a real Debian 12 LXC (unprivileged, nesting on) on Proxmox VE 8.2, 2026-12-05. `install.sh` completed and `check.sh` passed 14 of 14 checks: TLS login with `verify-full`, encrypted connection, wrong password refused, no-TLS refused, `printos_admin` refused over the network, janitor cannot read scans, app role cannot run the purge, page count and size triggers, expired scans hidden from the app role, and the expiry job deleting an expired scan. The first run found two bugs (certificate owner, locale noise in `check.sh`), both fixed.
+
+Native install, not tested: connecting from the print server itself (no Pi set up yet), the "address outside the allowed range is refused" check (skipped while the range is the whole LAN), running `install.sh` a second time on an existing install, and a reboot of the container.
 
 Not tested: `docker compose up` itself, because the build environment had no Docker daemon. The Compose file passes `docker compose config` but has never been started. Expect to fix small things, most likely certificate ownership (`gen-certs.sh` sets it to uid 999, which the official image uses) or the subnet in `docker-compose.yml` if `172.30.30.0/24` clashes with something on your host.

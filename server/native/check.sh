@@ -3,6 +3,7 @@
 # It adds one test scan that has already expired and checks the expiry job removes it.
 # Prints PASS, FAIL or SKIP per check and exits non-zero if anything failed.
 set -uo pipefail
+export LANG=C.UTF-8 LC_ALL=C.UTF-8   # keeps perl locale warnings out of captured output
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SERVER="$(dirname "$HERE")"
