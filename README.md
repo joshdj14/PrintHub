@@ -17,7 +17,7 @@ It exists to replace vendor apps (first target: HP Smart with an HP Smart Tank 7
 | Production UI (`frontend/`) | Served by the test Pi. Browser checks: home, Status, Print and Scan pages render; a simulated feeder scan produced 2 page previews; a simulated copy ran (server log: "Copied 2 pages"). Setup page renders (storage connected, email and AirScan shown as not set up). PIN: unlock and change work through the API, and Recent opens in the browser with the test PIN. Not checked: delete (not clicked, it is permanent), email, phone QR, two-sided. Simulated printer only |
 | Installer (`installer/install.sh`) | Run on the test Pi: service installed, enabled, answering, and advertised over mDNS as printos.local (not checked from another device). Printer queue and printer discovery not set up |
 | Boot partition (`bootfs/`) | Notes and SSH enable file only. Not tested on a fresh SD card |
-| Testing against a real printer | Not started. Work through [`docs/hardware-checklist.md`](docs/hardware-checklist.md) step by step, then several assumptions below must be verified on hardware |
+| Testing against a real printer | In progress (HP Smart Tank 7600, 06 Dec 2026). Verified: USB and IPP-USB seen, eSCL responds (single-sided feeder, no `AdfDuplex`), CUPS queue `PrintOS` created, PrintOS switched to `ipp-usb` and reports `ready`, one glass scan (300 dpi colour). Not yet tested: feeder scan, copy, print, discovery from other devices, email, phone QR, two-sided. The printer may still have Wi-Fi on (it is advertised on the LAN as `OfficePrinter`). Follow [`docs/hardware-checklist.md`](docs/hardware-checklist.md) |
 
 Nothing here has been run against a printer. See [Assumptions to verify](#assumptions-to-verify-on-real-hardware) before building on any of it.
 
@@ -136,7 +136,7 @@ Not readable from outside, so not shown: whether the printer's Wi-Fi or automati
 
 These decide whether the design works. Check them before writing the backend.
 
-1. **The printer exposes IPP-over-USB and eSCL.**
+1. **The printer exposes IPP-over-USB and eSCL.** Verified on the Smart Tank 7600: IPP-USB interface present, eSCL `ScannerCapabilities` answers with an ADF and colour modes, no duplex feeder.
    ```
    lsusb -v -d 03f0: 2>/dev/null | grep -E "bInterfaceClass|bInterfaceProtocol"   # class 7, protocol 4 = IPP-USB
    sudo apt install ipp-usb
