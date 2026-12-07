@@ -42,7 +42,7 @@ class Settings:
     smtp_from: str | None = None
 
     # Used to build the phone upload link shown as a QR code.
-    public_base_url: str = "http://printos.local"
+    public_base_url: str = "http://printos.local:8080"
 
     # The built UI. None = no UI served (API only).
     static_dir: str | None = None
