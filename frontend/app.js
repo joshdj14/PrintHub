@@ -273,13 +273,13 @@ function vRecent() {
      ${setNeeded ? '<div class="hint">No PIN is set yet. Enter a new four-digit PIN. You will need it to open Recent.</div>' : ''}
      ${pinPad()}</div>`;
   }
-  const rows = S.scans.length ? S.scans.map((r) => `<li style="align-items:center;gap:0.875rem;flex-wrap:wrap">
-    <div class="pg" style="width:3rem;flex:none;padding:0.5rem 0.375rem"><i></i><i></i><i></i></div>
-    <div style="flex:1;min-width:9.375rem"><b>${esc(r.name)}</b><div class="sub">${r.page_count} page${r.page_count === 1 ? '' : 's'} · ${esc(r.colour_mode || '')} · ${timeAgo(r.created_at)}</div>
-     <div class="note">Deletes in about ${hoursLeft(r.expires_at)} h</div></div>
-    <div class="actions" style="gap:0.5rem"><button class="btn" style="min-height:3rem;padding:0 1rem;font-size:0.9375rem" data-act="rmail" data-id="${esc(r.id)}">Email</button>
-     <button class="btn" style="min-height:3rem;padding:0 1rem;font-size:0.9375rem" data-act="rphone" data-id="${esc(r.id)}">Phone QR</button>
-     <button class="btn" style="min-height:3rem;padding:0 1rem;font-size:0.9375rem" data-act="rdel" data-id="${esc(r.id)}">Delete</button></div></li>`).join('')
+  const rows = S.scans.length ? S.scans.map((r) => `<li class="rrow">
+    <div class="pg rthumb"><i></i><i></i><i></i></div>
+    <div class="rinfo"><b class="rname">${esc(r.name)}</b>
+     <div class="sub rmeta">${r.page_count} page${r.page_count === 1 ? '' : 's'} · ${esc(r.colour_mode || '')} · ${timeAgo(r.created_at)}<span class="rexp"> · deletes in about ${hoursLeft(r.expires_at)} h</span></div></div>
+    <div class="ract"><button class="btn rbtn" data-act="rmail" data-id="${esc(r.id)}">Email</button>
+     <button class="btn rbtn" data-act="rphone" data-id="${esc(r.id)}" aria-label="Phone QR"><span class="rl-full">Phone QR</span><span class="rl-short">QR</span></button>
+     <button class="btn rbtn" data-act="rdel" data-id="${esc(r.id)}">Delete</button></div></li>`).join('')
     : '<li><span class="sub">No scans in the last 48 hours.</span></li>';
   return head('Recent scans', 'Unlocked. It locks again when you leave this screen.') + `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.5rem">
     <h2 style="margin:0">Last 48 hours</h2><button class="btn" style="min-height:3rem;padding:0 1rem" data-act="lock">Lock now</button></div>
