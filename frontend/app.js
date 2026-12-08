@@ -173,7 +173,10 @@ function scanOptions() {
   const sourceOpts = [['auto', 'Auto']];
   if (hasFeeder()) sourceOpts.push(['feeder', 'Feeder']);
   sourceOpts.push(['glass', 'Glass']);
-  return `<div class="card">
+  const srcName = { auto: 'Auto', feeder: 'Feeder', glass: 'Glass' }[s.source];
+  const colName = { color: 'Colour', gray: 'Grey', bw: 'B&W' }[s.colour];
+  const summary = [srcName, hasFeeder() ? (s.sides === '2' ? '2-sided' : '1-sided') : null, `${s.res} dpi`, colName].filter(Boolean).join(' · ');
+  return `<div class="card${secCls('scanopts')}">${secHead('scanopts', `Options <span class="opt-sum">${esc(summary)}</span>`)}
    <div class="field"><span class="lbl">Presets</span><div class="presets">${[['doc', 'Document'], ['photo', 'Photo'], ['receipt', 'Receipt']].map(([k, l]) => `<button class="preset" data-act="preset" data-val="${k}" aria-pressed="${s.preset === k}">${l}</button>`).join('')}</div></div>
    <div class="field"><span class="lbl">Source</span>${seg('scan', 'source', sourceOpts)}${hints.join('')}</div>
    ${hasFeeder() ? `<div class="field"><span class="lbl">Sides</span>${seg('scan', 'sides', [['1', '1-sided'], ['2', '2-sided']])}</div>` : ''}
@@ -232,7 +235,7 @@ function vPrint() {
   const sideOpts = [['one', '1-sided']];
   if (printerDuplex()) sideOpts.push(['long', '2-sided']);
   return head('Print', 'Uploaded files are deleted as soon as they have printed') + `<div class="grid two">
-   <div class="card"><h2>How printing works</h2>
+   <div class="card${secCls('howprint')}">${secHead('howprint', 'How printing works')}
      <ol style="margin:0;padding-left:1.25rem;display:flex;flex-direction:column;gap:0.75rem;font-size:1rem">
       <li>Easiest: on any phone, tablet or computer, open the normal print dialog and choose <b>${esc(shareName())}</b>.</li>
       <li>Or set the options here and tap <b>Print</b> to get a QR code for a one-time upload.</li>
