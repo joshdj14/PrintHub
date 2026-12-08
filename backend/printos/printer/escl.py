@@ -71,6 +71,10 @@ def parse_status(xml: bytes) -> dict[str, Any]:
     return result
 
 
+START_ATTEMPTS = 8
+START_WAIT_SECONDS = 2.0
+
+
 class EsclClient:
     def __init__(self, base_url: str, timeout: float = 30.0, transport: httpx.BaseTransport | None = None,
                  sleep: Callable[[float], None] = time.sleep):
@@ -124,14 +128,7 @@ class EsclClient:
             raise ValueError(f"unknown colour mode: {colour}")
         if source == "feeder" and not self.status().get("feeder_loaded"):
             raise PrinterUnavailable("The feeder is empty. Load paper and try again.")
-        try:
-            resp = self._client.post(f"{self.base}/ScanJobs",
-                                     content=self._settings_xml(source, colour, dpi),
-                                     headers={"Content-Type": "text/xml"})
-        except httpx.HTTPError as err:
-            raise PrinterUnavailable("The scanner is not answering over USB.") from err
-        if resp.status_code != 201:
-            raise PrinterUnavailable("The scanner refused the scan (HTTP %d)." % resp.status_code)
+        resp = self._start_job(source, colour, dpi)
         job_url = resp.headers.get("Location")
         if not job_url:
             raise PrinterUnavailable("The scanner did not return a job address.")
@@ -152,6 +149,23 @@ class EsclClient:
         if not pages:
             raise PrinterUnavailable("The scanner returned no pages.")
         return pages
+
+    def _start_job(self, source: str, colour: str, dpi: int) -> httpx.Response:
+        # A 503 here means the scanner is still finishing the previous job. Nothing has
+        # started, so it is safe to ask again after a short wait.
+        for _attempt in range(START_ATTEMPTS):
+            try:
+                resp = self._client.post(f"{self.base}/ScanJobs",
+                                         content=self._settings_xml(source, colour, dpi),
+                                         headers={"Content-Type": "text/xml"})
+            except httpx.HTTPError as err:
+                raise PrinterUnavailable("The scanner is not answering over USB.") from err
+            if resp.status_code == 201:
+                return resp
+            if resp.status_code != 503:
+                raise PrinterUnavailable("The scanner refused the scan (HTTP %d)." % resp.status_code)
+            self._sleep(START_WAIT_SECONDS)
+        raise PrinterUnavailable("The scanner is busy. Try again in a moment.")
 
     def _next_document(self, job_url: str) -> bytes | None:
         for _attempt in range(10):

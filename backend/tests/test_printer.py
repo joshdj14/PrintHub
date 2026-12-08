@@ -233,6 +233,34 @@ def test_busy_scanner_is_retried_then_gives_up():
     assert len(waits) == 10
 
 
+def test_scan_waits_out_a_busy_scanner_and_then_scans():
+    waits = []
+    busy_answers = [2]  # the scanner refuses twice, then accepts
+    pages_sent = [0]
+
+    def handler(request):
+        if request.url.path.endswith("/ScannerStatus"):
+            return httpx.Response(200, content=STATUS_XML.replace(b"ScannerAdfEmpty", b"ScannerAdfLoaded"))
+        if request.method == "POST":
+            if busy_answers[0] > 0:
+                busy_answers[0] -= 1
+                return httpx.Response(503)
+            return httpx.Response(201, headers={"Location": "/eSCL/ScanJobs/9"})
+        if request.method == "DELETE":
+            return httpx.Response(200)
+        if request.url.path.endswith("/NextDocument"):
+            if pages_sent[0] == 0:
+                pages_sent[0] += 1
+                return httpx.Response(200, content=b"page")
+            return httpx.Response(404)
+        return httpx.Response(500)
+
+    client = EsclClient("http://localhost:60000/eSCL", transport=httpx.MockTransport(handler),
+                        sleep=waits.append)
+    assert client.scan("glass", "color", 300) == [b"page"]
+    assert waits == [2.0, 2.0]
+
+
 def test_scan_settings_use_standard_escl_names():
     body = EsclClient._settings_xml("glass", "bw", 600).decode()
     assert "<pwg:InputSource>Platen</pwg:InputSource>" in body
@@ -341,3 +369,20 @@ def test_cancel_rejects_odd_job_ids(tmp_path):
     assert printer.cancel("PrintOS-42")
     assert not printer.cancel("1; rm -rf /")
     assert calls == [["cancel", "PrintOS-42"]]
+
+
+def test_scan_gives_up_when_the_scanner_stays_busy_to_start():
+    waits = []
+
+    def handler(request):
+        if request.url.path.endswith("/ScannerStatus"):
+            return httpx.Response(200, content=STATUS_XML.replace(b"ScannerAdfEmpty", b"ScannerAdfLoaded"))
+        if request.method == "POST":
+            return httpx.Response(503)
+        return httpx.Response(500)
+
+    client = EsclClient("http://localhost:60000/eSCL", transport=httpx.MockTransport(handler),
+                        sleep=waits.append)
+    with pytest.raises(PrinterUnavailable, match="busy"):
+        client.scan("glass", "color", 300)
+    assert len(waits) == 8
