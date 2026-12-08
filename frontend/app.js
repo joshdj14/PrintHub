@@ -43,6 +43,7 @@ const S = {
   modal: null,         // {type, ...}
   toast: null,
   homeMore: false,
+  closed: {},          // Setup section id -> true when collapsed by the user
   pin: { entry: '', err: '', msg: '' },
   setupMsg: ''
 };
@@ -282,6 +283,12 @@ function vRecent() {
     <ul class="list">${rows}</ul></div>`;
 }
 
+// Setup sections collapse on phones so the screen needs little scrolling. PC keeps them open.
+const isWide = () => window.matchMedia('(min-width:900px) and (pointer:fine)').matches;
+const closedSec = (id) => (S.closed[id] !== undefined ? S.closed[id] : !isWide());
+const secCls = (id) => (closedSec(id) ? ' closed' : '');
+const secHead = (id, title) => `<h2 data-act="sec" data-id="${id}" aria-expanded="${!closedSec(id)}">${title}</h2>`;
+
 function vSetup() {
   const st = S.settings || {};
   const favRows = S.favs.length ? S.favs.map((f) => `<li style="align-items:center"><span><b>${esc(f.name)}</b><div class="sub">${esc(f.email)}</div></span><button class="preset" data-act="favdel" data-id="${f.id}">Remove</button></li>`).join('') : '<li><span class="sub">No favourites yet.</span></li>';
@@ -289,32 +296,32 @@ function vSetup() {
   const pinSet = S.pinSet;
   return head('Setup', 'Connection, email and storage') + `<div class="grid two">
    <div style="display:flex;flex-direction:column;gap:1rem;min-width:0">
-   <div class="card"><h2>Printer connection</h2><dl class="kv">
+   <div class="card${secCls('conn')}">${secHead('conn', 'Printer connection')}<dl class="kv">
      <dt>Link</dt><dd>USB</dd><dt>Printer</dt><dd>${esc(S.status?.printer?.model || 'Not reported')}</dd>
      <dt>Network</dt><dd>${esc(S.status?.network || 'Not reported')}</dd></dl></div>
-   <div class="card"><h2>Maintenance mode</h2><div class="note" style="font-size:0.875rem;line-height:1.5">To update firmware, turn the printer's Wi-Fi on from its own touchscreen, install the update, then turn it off again. Keep the printer's Wi-Fi and automatic updates off the rest of the time. PrintOS cannot check these for you.</div></div>
-   <div class="card"><h2>Favourite email recipients</h2><ul class="list">${favRows}</ul>
+   <div class="card${secCls('maint')}">${secHead('maint', 'Maintenance mode')}<div class="note" style="font-size:0.875rem;line-height:1.5">To update firmware, turn the printer's Wi-Fi on from its own touchscreen, install the update, then turn it off again. Keep the printer's Wi-Fi and automatic updates off the rest of the time. PrintOS cannot check these for you.</div></div>
+   <div class="card${secCls('fav')}">${secHead('fav', 'Favourite email recipients')}<ul class="list">${favRows}</ul>
     <div class="field" style="margin-top:0.75rem"><label for="favName">Name</label><input id="favName" type="text" placeholder="Anna"></div>
     <div class="field"><label for="favEmail">Email</label><input id="favEmail" type="email" placeholder="anna@example.com"></div>
     <button class="btn" data-act="favadd">Add favourite</button></div>
    </div>
    <div style="display:flex;flex-direction:column;gap:1rem;min-width:0">
-   <div class="card"><h2>Other devices</h2>
+   <div class="card${secCls('devices')}">${secHead('devices', 'Other devices')}
     <div class="field"><label for="sname">Name shown on other devices</label><input id="sname" type="text" value="${esc(shareName())}"></div>
     <button class="btn" data-act="savename">Save name</button>
     <ul class="list" style="margin-top:1rem">
      <li><span>AirPrint and Bonjour<div class="sub">iPhone, iPad, Mac</div></span><span class="t">Printer discovery</span></li>
      <li><span>Mopria and IPP Everywhere<div class="sub">Android, Windows, Linux</div></span><span class="t">Printer discovery</span></li>
      <li><span>Scanner sharing (AirScan)<div class="sub">Scan from Mac, iPhone, Android</div></span><span class="t">Not set up yet</span></li></ul></div>
-   <div class="card"><h2>Email</h2><div class="hint ${emailOn ? '' : 'warn'}">${emailOn ? 'Email is set up.' : 'Email is not set up yet. It needs the mail server settings from the installer.'}</div></div>
-   <div class="card"><h2>Storage server</h2>
+   <div class="card${secCls('email')}">${secHead('email', 'Email')}<div class="hint ${emailOn ? '' : 'warn'}">${emailOn ? 'Email is set up.' : 'Email is not set up yet. It needs the mail server settings from the installer.'}</div></div>
+   <div class="card${secCls('storage')}">${secHead('storage', 'Storage server')}
     <div class="hint ${serverUp() ? '' : 'warn'}">${serverUp() ? 'Connected' : 'Unreachable. New scans are held here until it is back.'}</div>
     <div class="field" style="margin-top:0.75rem"><label for="hold">Keep recent scans for</label><select id="hold" data-setting="retention_hours">${[24, 48, 72].map((h) => `<option value="${h}" ${st.retention_hours == h ? 'selected' : ''}>${h} hours</option>`).join('')}</select></div>
     <div class="field"><label for="cap">Storage limit</label><select id="cap" data-setting="storage_limit_mb">${[[1024, '1 GB'], [2048, '2 GB'], [4096, '4 GB']].map(([v, l]) => `<option value="${v}" ${st.storage_limit_mb == v ? 'selected' : ''}>${l}</option>`).join('')}</select>
      <div class="note">Scans are removed after the time above, or sooner (oldest first) if the limit is reached.</div></div>
     <button class="btn" data-act="savestorage">Save storage settings</button>
     <div class="note" style="margin-top:0.75rem">Changing these needs the PIN.</div></div>
-   <div class="card"><h2>Recent scans PIN</h2>
+   <div class="card${secCls('pin')}">${secHead('pin', 'Recent scans PIN')}
     <div class="note">${pinSet ? 'Change the PIN. You need the current PIN, or the unlock screen, to do this.' : 'No PIN is set yet. Set one before using Recent.'}</div>
     <button class="btn" data-act="pinchange" style="margin-top:0.75rem">${pinSet ? 'Change PIN' : 'Set PIN'}</button></div>
    </div></div>`;
@@ -379,11 +386,13 @@ function parseList(text) {
 
 function render() {
   const app = document.getElementById('app');
-  const y = window.scrollY;
+  // Only the <main> content area scrolls. Keep its position across re-renders.
+  const y = app.querySelector('main')?.scrollTop || 0;
   const view = VIEWS[S.view]();
   app.innerHTML = `<nav aria-label="Main"><div class="brand">PRINTOS</div>${Object.keys(NAMES).map((k) => `<button class="nb" data-go="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${svg(k)}${NAMES[k]}</button>`).join('')}</nav>
    <main>${view}</main>${modalHtml()}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}`;
-  window.scrollTo(0, y);
+  const main = app.querySelector('main');
+  if (main) main.scrollTop = y;
 }
 
 // ---------------------------------------------------------------- navigation and data
@@ -401,6 +410,8 @@ function revokePreviews() {
 }
 
 function go(view) {
+  const main = document.querySelector('main');
+  if (main && view !== S.view) main.scrollTop = 0;  // a new screen starts at the top
   if (S.view === 'recent' && view !== 'recent') lockNow();
   if (S.view === 'scan' && view !== 'scan' && S.scan.phase === 'done') resetScan();
   S.view = view;
@@ -793,6 +804,7 @@ document.addEventListener('click', (e) => {
       render();
       break;
     case 'togglemore': S.homeMore = !S.homeMore; render(); break;
+    case 'sec': S.closed[a.dataset.id] = !closedSec(a.dataset.id); render(); break;
     case 'printerinfo': S.modal = { type: 'printer' }; render(); break;
     default: break;
   }
